@@ -62,7 +62,8 @@ def get_attraction_moods(place: dict) -> list[str]:
 
 def build_attraction_catalog(destination_id: str, regional_tour_data: dict,
                              destination_profile_inputs: dict,
-                             destination_profiles: dict,\n                             tour_detail_cache: dict | None = None) -> list[dict]:
+                             destination_profiles: dict,
+                             tour_detail_cache: dict | None = None) -> list[dict]:
     raw_places = regional_tour_data.get(destination_id, [])
     profile_input = destination_profile_inputs.get(destination_id, {})
     profile = destination_profiles.get(destination_id, {})
