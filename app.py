@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 import streamlit as st
 
-from backend.data_loader import data_inventory, get_data_dir
+from backend.data_loader import (
+    data_inventory, get_data_dir, extract_travel_data_archive,
+    validate_data_directory, load_destination_registry,
+)
 from backend.travel_service import load_and_prepare_destination
 from backend.restaurants import filter_food_catalog
 from backend.attractions import filter_attractions
@@ -48,14 +52,39 @@ st.subheader("어디로 떠나볼까요?")
 st.write("여행 지역과 예산, 취향을 입력하면 떠나자가 여행 계획을 함께 구성합니다.")
 
 # Data connection status: local development uses DDEONAJA_DATA_DIR.
-inventory = data_inventory()
-with st.expander("데이터 연결 상태", expanded=not inventory["available"]):
-    if inventory["available"]:
+data_dir = Path(st.session_state.get("ddeo_data_dir", get_data_dir()))
+inventory = data_inventory(data_dir)
+with st.expander("여행 데이터 연결", expanded=not inventory["available"]):
+    if inventory["available"] and validate_data_directory(data_dir)["valid"]:
         st.success(f"데이터 디렉터리 확인: {inventory['file_count']}개 파일")
         st.caption(inventory["path"])
+        report = validate_data_directory(data_dir)
+        if report["valid"]:
+            st.success(f"필수 데이터 검증 완료 · 지역 데이터 {report['region_file_count']}개 · ChromaDB 파일 {report['chroma_file_count']}개")
+            if report["missing_region_data"]:
+                st.warning("지역 관광 데이터가 없는 지역 코드: " + ", ".join(report["missing_region_data"]))
+        else:
+            st.error("데이터 검증이 완료되지 않았습니다. 누락 파일: " + ", ".join(report["missing_files"]))
     else:
-        st.warning("여행 데이터가 아직 연결되지 않았습니다. Colab Cell 231에서 만든 ZIP을 서버 데이터 디렉터리에 복원한 뒤 DDEONAJA_DATA_DIR을 설정해야 합니다.")
-        st.caption(f"현재 확인 경로: {inventory['path']}")
+        st.info("Colab Cell 231에서 만든 최종 ZIP을 업로드하면 이 실행 환경에서 데이터를 확인할 수 있습니다.")
+    uploaded_zip = st.file_uploader("최종 여행 데이터 ZIP 업로드", type=["zip"], key="travel_data_zip")
+    if uploaded_zip and st.button("데이터 복원 및 검증", key="restore_travel_data"):
+        try:
+            temp_zip = Path("/tmp/ddeo_naja_upload.zip")
+            temp_zip.write_bytes(uploaded_zip.getvalue())
+            target_dir = Path("/tmp/ddeo_naja_travel_data")
+            extract_travel_data_archive(temp_zip, target_dir, overwrite=True)
+            report = validate_data_directory(target_dir)
+            if not report["valid"]:
+                st.error(f"데이터 검증 실패: {report}")
+            else:
+                st.session_state["ddeo_data_dir"] = str(target_dir)
+                st.success(f"복원 완료: {report['core_file_count']}/{report['core_file_total']} 필수 파일, 지역 데이터 {report['region_file_count']}개")
+                if report["missing_region_data"]:
+                    st.warning("일부 지역의 관광 데이터가 ZIP에 없습니다: " + ", ".join(report["missing_region_data"]))
+                st.rerun()
+        except Exception as exc:
+            st.error(f"복원 실패: {type(exc).__name__}: {exc}")
 
 with st.container(border=True):
     c1, c2, c3 = st.columns(3)
@@ -108,8 +137,7 @@ if "trip_request" in st.session_state:
         if st.button("선택 지역의 여행 데이터 불러오기"):
             try:
                 # Registry IDs and display names come from the exported Colab dataset.
-                from backend.data_loader import load_destination_registry
-                registry = load_destination_registry()
+                registry = load_destination_registry(data_dir)
                 destination = next(
                     (x for x in registry if x.get("city") == req["destination"]),
                     None,
@@ -124,7 +152,7 @@ if "trip_request" in st.session_state:
                     }
                     with st.spinner("지역별 관광·음식점·숙박 데이터를 불러오는 중..."):
                         data, catalogs = load_and_prepare_destination(
-                            destination["destination_id"], conditions
+                            destination["destination_id"], conditions, data_dir=data_dir
                         )
                     st.session_state["active_catalogs"] = catalogs
                     st.session_state["active_destination_id"] = destination["destination_id"]
