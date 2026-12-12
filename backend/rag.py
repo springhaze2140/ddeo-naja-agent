@@ -9,7 +9,7 @@ from typing import Any
 from .config import require_secret
 
 EMBEDDING_MODEL = os.getenv("DDEONAJA_EMBEDDING_MODEL", "text-embedding-3-large")
-CHAT_MODEL = os.getenv("DDEONAJA_CHAT_MODEL", "gpt-4.1-mini")
+CHAT_MODEL = os.getenv("DDEONAJA_CHAT_MODEL", "gpt-6.1-terra")
 
 RERANK_SYSTEM_PROMPT = """
 너는 국내 여행 예산 최적화 서비스의 관광지 평가 전문가이다.
