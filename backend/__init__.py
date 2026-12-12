@@ -7,6 +7,7 @@ from .restaurants import build_food_catalog, filter_food_catalog
 from .accommodation import build_accommodation_catalog, filter_accommodation_catalog
 from .transport import build_transport_options
 from .travel_service import assemble_destination_catalogs, load_and_prepare_destination
+from .route_planner import build_attraction_graph, optimize_selected_attractions
 
 __all__ = [
     "create_travel_cart", "add_or_update_cart_item", "calculate_cart_budget",
@@ -16,4 +17,5 @@ __all__ = [
     "build_accommodation_catalog", "filter_accommodation_catalog",
     "build_transport_options",
     "assemble_destination_catalogs", "load_and_prepare_destination",
+    "build_attraction_graph", "optimize_selected_attractions",
 ]
