@@ -1,4 +1,13 @@
+from __future__ import annotations
+
+from datetime import date
 import streamlit as st
+
+from backend.data_loader import data_inventory, get_data_dir
+from backend.travel_service import load_and_prepare_destination
+from backend.restaurants import filter_food_catalog
+from backend.attractions import filter_attractions
+from backend.accommodation import filter_accommodation_catalog
 
 st.set_page_config(
     page_title="떠나자 | 나만의 여행 플래너",
@@ -9,39 +18,49 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-.stApp { background: #F7F6F0; color: #263B32; }
-.block-container { max-width: 1180px; padding-top: 2.2rem; }
+.stApp { background: #FFFFFF; color: #25252B; }
+.block-container { max-width: 1180px; padding-top: 2rem; }
 .hero {
-    background: linear-gradient(120deg, #244B3B, #527B61);
-    color: white; padding: 2.2rem 2.5rem; border-radius: 22px;
-    margin-bottom: 1.5rem;
+    background: linear-gradient(110deg, #FCE7F3 0%, #F3E8FF 35%, #E0F2FE 68%, #DCFCE7 100%);
+    color: #242431; padding: 2.2rem 2.5rem; border-radius: 24px;
+    margin-bottom: 1.5rem; border: 1px solid #F1EAF5;
 }
-.hero h1 { color: white; font-size: 2.5rem; margin: 0; }
-.hero p { color: #E8EFE8; margin: .6rem 0 0; font-size: 1.05rem; }
-.panel {
-    background: white; border: 1px solid #E8E8DF; border-radius: 16px;
-    padding: 1.2rem 1.4rem; margin-bottom: 1rem;
-}
-.small-muted { color: #718077; font-size: .9rem; }
+.hero h1 { color: #242431; font-size: 2.45rem; margin: .3rem 0; }
+.hero p { color: #555568; margin: .5rem 0 0; font-size: 1.02rem; }
 div[data-testid="stMetric"] {
-    background: white; border: 1px solid #E8E8DF;
-    padding: 1rem; border-radius: 14px;
+    background: #FFFFFF; border: 1px solid #ECECF2;
+    padding: 1rem; border-radius: 15px;
 }
+div.stButton > button[kind="primary"] {
+    border: 0; background: linear-gradient(90deg,#F9A8D4,#C4B5FD,#93C5FD,#86EFAC);
+    color: #25252B; font-weight: 700;
+}
+.caption-soft { color: #777789; font-size: .9rem; }
 </style>
 <div class="hero">
-  <div style="font-size:.85rem;letter-spacing:.14em;">DDEO-NAJA TRAVEL AGENT</div>
-  <h1>떠나자 ✈️</h1>
-  <p>막연했던 여행 생각을, 나만의 현실적인 여행 계획으로.</p>
+  <div style="font-size:.82rem;letter-spacing:.16em;">DDEO-NAJA TRAVEL AGENT</div>
+  <h1>문득 삶이 낯설어질 땐, 떠나자. 🌈</h1>
+  <p>여행을 꿈꾸는 순간부터 실제 계획까지, 나만의 국내 여행을 설계해 보세요.</p>
 </div>
 """, unsafe_allow_html=True)
 
 st.subheader("어디로 떠나볼까요?")
-st.write("여행 조건을 입력하면 교통·숙박·관광·식사와 예산을 함께 계획할 수 있어요.")
+st.write("여행 지역과 예산, 취향을 입력하면 떠나자가 여행 계획을 함께 구성합니다.")
+
+# Data connection status: local development uses DDEONAJA_DATA_DIR.
+inventory = data_inventory()
+with st.expander("데이터 연결 상태", expanded=not inventory["available"]):
+    if inventory["available"]:
+        st.success(f"데이터 디렉터리 확인: {inventory['file_count']}개 파일")
+        st.caption(inventory["path"])
+    else:
+        st.warning("여행 데이터가 아직 연결되지 않았습니다. Colab Cell 231에서 만든 ZIP을 서버 데이터 디렉터리에 복원한 뒤 DDEONAJA_DATA_DIR을 설정해야 합니다.")
+        st.caption(f"현재 확인 경로: {inventory['path']}")
 
 with st.container(border=True):
     c1, c2, c3 = st.columns(3)
     with c1:
-        destination = st.selectbox(
+        destination_label = st.selectbox(
             "여행 지역",
             ["강릉", "속초", "춘천", "전주", "경주", "여수", "군산", "통영"],
         )
@@ -52,25 +71,29 @@ with st.container(border=True):
 
     d1, d2 = st.columns(2)
     with d1:
-        start_date = st.date_input("출발일")
+        start_date = st.date_input("출발일", value=date.today())
     with d2:
-        end_date = st.date_input("귀가일")
+        end_date = st.date_input("귀가일", value=date.today())
 
     interests = st.multiselect(
         "여행 취향",
-        ["바다", "자연·힐링", "역사·문화", "사진·감성", "체험·액티비티", "맛집"],
-        default=["자연·힐링", "맛집"],
+        ["바다", "자연·힐링", "역사·문화", "맛집 탐방", "사진·감성", "체험·액티비티", "도시 여행", "조용한 휴식"],
+        default=["자연·힐링", "맛집 탐방"],
     )
+
     if st.button("여행 계획 시작하기", type="primary", use_container_width=True):
-        st.session_state["trip_request"] = {
-            "destination": destination,
-            "travelers": travelers,
-            "budget": budget,
-            "start_date": str(start_date),
-            "end_date": str(end_date),
-            "interests": interests,
-        }
-        st.success("여행 조건을 저장했어요. 다음 단계에서 교통편과 숙박을 연결할게요.")
+        if end_date <= start_date:
+            st.error("귀가일은 출발일보다 뒤여야 합니다.")
+        else:
+            st.session_state["trip_request"] = {
+                "destination": destination_label,
+                "travelers": int(travelers),
+                "budget": int(budget),
+                "departure_date": start_date.isoformat(),
+                "return_date": end_date.isoformat(),
+                "interests": interests,
+            }
+            st.success("여행 조건을 저장했어요.")
 
 if "trip_request" in st.session_state:
     req = st.session_state["trip_request"]
@@ -79,7 +102,111 @@ if "trip_request" in st.session_state:
     a.metric("여행 지역", req["destination"])
     b.metric("인원", f'{req["travelers"]}명')
     c.metric("총예산", f'{req["budget"]:,}원')
-    st.caption(f'{req["start_date"]} ~ {req["end_date"]} · 취향: {", ".join(req["interests"]) or "미선택"}')
+    st.caption(f'{req["departure_date"]} ~ {req["return_date"]} · 취향: {", ".join(req["interests"]) or "미선택"}')
+
+    if inventory["available"]:
+        if st.button("선택 지역의 여행 데이터 불러오기"):
+            try:
+                # Registry IDs and display names come from the exported Colab dataset.
+                from backend.data_loader import load_destination_registry
+                registry = load_destination_registry()
+                destination = next(
+                    (x for x in registry if x.get("city") == req["destination"]),
+                    None,
+                )
+                if destination is None:
+                    st.error("선택한 지역이 데이터 Registry에 없습니다.")
+                else:
+                    conditions = {
+                        "departure_date": req["departure_date"],
+                        "return_date": req["return_date"],
+                        "travelers": req["travelers"],
+                    }
+                    with st.spinner("지역별 관광·음식점·숙박 데이터를 불러오는 중..."):
+                        data, catalogs = load_and_prepare_destination(
+                            destination["destination_id"], conditions
+                        )
+                    st.session_state["active_catalogs"] = catalogs
+                    st.session_state["active_destination_id"] = destination["destination_id"]
+                    st.success("지역 데이터 로딩 완료!")
+            except Exception as exc:
+                st.error(f"데이터 로딩 실패: {type(exc).__name__}: {exc}")
+
+if "active_catalogs" in st.session_state:
+    catalogs = st.session_state["active_catalogs"]
+    st.divider()
+    st.header(f"{catalogs['destination']['city']} 여행 탐색")
+
+    tab_attractions, tab_food, tab_stays = st.tabs(["관광지", "음식점·메뉴", "숙박"])
+
+    with tab_attractions:
+        st.subheader("관광지 탐색")
+        f1, f2, f3 = st.columns(3)
+        with f1:
+            attraction_keyword = st.text_input("관광지 이름")
+            attraction_category = st.selectbox("관광 유형", ["전체", "관광지", "문화시설", "축제·행사", "여행코스", "레포츠"])
+        with f2:
+            attraction_priority = st.selectbox("추천 우선순위", ["전체", "대표 추천", "추천 관광지", "일반 관광지"])
+            attraction_mood = st.selectbox("여행 감성", ["전체", "바다", "자연·힐링", "역사·문화", "사진·감성", "체험·액티비티", "일반 관광"])
+        with f3:
+            image_only = st.checkbox("사진이 있는 관광지만")
+            overview_only = st.checkbox("소개문이 있는 관광지만")
+        found = filter_attractions(
+            catalogs["attractions"], attraction_keyword or None,
+            attraction_category, attraction_priority, attraction_mood,
+            image_only, overview_only,
+        )
+        st.caption(f"검색 결과 {len(found)}곳")
+        for place in found[:30]:
+            with st.container(border=True):
+                left, right = st.columns([1, 2])
+                with left:
+                    if place.get("image_url"):
+                        st.image(place["image_url"], use_container_width=True)
+                    else:
+                        st.caption("사진 정보 없음")
+                with right:
+                    st.markdown(f"**{place['name']}** · {place['priority_label']}")
+                    st.caption(f"{place['category']} · {place['address']}")
+                    st.write(place.get("overview") or "공식 소개문이 확보되지 않았습니다.")
+
+    with tab_food:
+        st.subheader("음식점 메뉴 탐색")
+        q1, q2, q3 = st.columns(3)
+        with q1:
+            restaurant_keyword = st.text_input("음식점 이름", key="restaurant_keyword")
+            menu_keyword = st.text_input("메뉴 이름", key="menu_keyword")
+        with q2:
+            cuisine = st.selectbox("음식 유형", ["전체", "한식", "중식", "일식", "양식", "기타요식업"])
+            min_price = st.number_input("최소 가격", min_value=0, value=0, step=1000)
+        with q3:
+            max_price = st.number_input("최대 가격", min_value=0, value=50000, step=1000)
+        foods = filter_food_catalog(
+            catalogs["food"], restaurant_keyword or None,
+            menu_keyword or None, cuisine, min_price, max_price,
+        )
+        st.caption(f"검색 결과 {len(foods)}개 메뉴")
+        st.dataframe([
+            {"음식점": x["restaurant_name"], "메뉴": x["menu_name"],
+             "유형": x["cuisine_type"], "가격": x["price"], "주소": x["address"]}
+            for x in foods[:100]
+        ], use_container_width=True, hide_index=True)
+
+    with tab_stays:
+        st.subheader("숙박시설 및 객실 탐색")
+        stay_keyword = st.text_input("숙박시설 또는 객실 이름")
+        stay_max_price = st.number_input("최대 총 숙박비", min_value=0, value=500000, step=10000)
+        stays = filter_accommodation_catalog(
+            catalogs["accommodations"], max_price=stay_max_price,
+            keyword=stay_keyword or None,
+        )
+        st.caption(f"검색 결과 {len(stays)}개 객실")
+        st.dataframe([
+            {"숙박시설": x["name"], "객실": x["room_name"],
+             "필요 객실 수": x["room_count"], "숙박 일수": x["nights"],
+             "총 숙박비": x["price"], "1인 부담액": round(x["total_price_per_person"])}
+            for x in stays[:100]
+        ], use_container_width=True, hide_index=True)
 
 st.divider()
-st.markdown('<p class="small-muted">떠나자 · 여행 계획부터 예산 관리까지 한곳에서</p>', unsafe_allow_html=True)
+st.markdown('<p class="caption-soft">떠나자 · 문득 삶이 낯설어질 땐, 떠나자.</p>', unsafe_allow_html=True)
