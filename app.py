@@ -18,6 +18,8 @@ from backend.knapsack import build_food_knapsack_candidates, solve_01_knapsack
 from backend.rag import open_tour_collection, search_tour_places, rerank_tour_places
 from backend.route_planner import optimize_selected_attractions
 from backend.config import get_secret
+from backend.graph import optimize_visit_order, build_itinerary
+from components.odsay_web_component import odsay_web_route_component
 
 st.set_page_config(
     page_title="떠나자 | 나만의 여행 플래너",
@@ -341,24 +343,29 @@ if "active_catalogs" in st.session_state:
                     options=selected_names,
                     key="route_start_name",
                 )
-                st.caption("대중교통은 ODsay Server Key가 필요합니다. 현재 Web Key만 등록되어 있다면 대중교통 간선 조회는 인증되지 않으며, 가까운 관광지의 도보 추정 간선만 활용할 수 있습니다.")
-                if st.button("최적 방문 순서 계산", key="run_route_optimization"):
-                    server_key = get_secret("ODSAY_SERVER_KEY")
-                    if not server_key:
-                        st.error("ODsay Server Key가 Streamlit Secrets에 등록되어 있지 않습니다.")
-                    else:
-                        try:
+                web_key = get_secret("ODSAY_WEB_KEY")
+                if not web_key:
+                    st.error("ODsay Web Key가 Streamlit Secrets에 등록되어 있지 않습니다.")
+                else:
+                    request_id = "|".join(sorted(str(p["id"]) for p in selected_places)) + "|" + start_name
+                    st.caption("ODsay Web Key로 브라우저에서 경로를 조회합니다. 가까운 관광지는 도보 추정 간선으로 연결합니다.")
+                    result_from_browser = odsay_web_route_component(
+                        api_key=web_key,
+                        vertices=[{"id": str(p["id"]), "name": p["name"], "latitude": p["latitude"], "longitude": p["longitude"]} for p in selected_places],
+                        request_id=request_id,
+                        key="odsay_web_" + str(st.session_state["active_destination_id"]),
+                    )
+                    if result_from_browser and result_from_browser.get("request_id") == request_id:
+                        if result_from_browser.get("ok"):
+                            graph = result_from_browser["graph"]
                             start_place = next(p for p in selected_places if p["name"] == start_name)
-                            with st.spinner("관광지 간 이동 경로를 조회하고 최적 순서를 계산하고 있어요..."):
-                                route_result = optimize_selected_attractions(
-                                    selected_places, start_place["id"],
-                                    api_key=server_key,
-                                    travelers=int(req["travelers"]),
-                                )
-                            st.session_state["route_result"] = route_result
+                            normalized_vertices = [{**p, "id": str(p["id"])} for p in selected_places]
+                            result = optimize_visit_order(graph, normalized_vertices, str(start_place["id"]))
+                            itinerary = build_itinerary(result, graph, normalized_vertices, travelers=int(req["travelers"])) if result.get("success") else None
+                            st.session_state["route_result"] = {"graph": graph, "errors": result_from_browser.get("errors", []), "result": result, "itinerary": itinerary}
                             st.session_state["route_destination"] = st.session_state["active_destination_id"]
-                        except Exception as exc:
-                            st.error(f"경로 최적화 실패: {type(exc).__name__}: {exc}")
+                        else:
+                            st.error("ODsay Web API 호출 실패: " + result_from_browser.get("error", "알 수 없는 오류"))
             else:
                 st.info("경로 최적화를 위해 관광지를 2곳 이상 선택해 주세요.")
             route_result = st.session_state.get("route_result")
