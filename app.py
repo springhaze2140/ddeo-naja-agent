@@ -6,13 +6,14 @@ import streamlit as st
 
 from backend.data_loader import (
     data_inventory, get_data_dir, extract_travel_data_archive,
-    validate_data_directory, load_destination_registry,
+    validate_data_directory, load_destination_registry, load_json,
 )
 from backend.travel_service import load_and_prepare_destination
 from backend.restaurants import filter_food_catalog
 from backend.attractions import filter_attractions
 from backend.accommodation import filter_accommodation_catalog
 from backend.cart import create_travel_cart, add_or_update_cart_item, remove_cart_item, calculate_cart_budget
+from backend.transport import search_round_trip_transport
 from backend.knapsack import build_food_knapsack_candidates, solve_01_knapsack
 
 st.set_page_config(
@@ -100,6 +101,18 @@ with st.container(border=True):
     with c3:
         budget = st.number_input("총예산 (원)", min_value=10000, step=10000, value=300000)
 
+    if inventory["available"] and (data_dir / "city_transport_index.json").exists():
+        available_departure_cities = sorted(
+            load_json(data_dir / "city_transport_index.json").keys()
+        )
+    else:
+        available_departure_cities = ["서울"]
+    origin_city = st.selectbox(
+        "출발 도시",
+        available_departure_cities,
+        index=available_departure_cities.index("서울") if "서울" in available_departure_cities else 0,
+    )
+
     d1, d2 = st.columns(2)
     with d1:
         start_date = st.date_input("출발일", value=date.today())
@@ -118,6 +131,7 @@ with st.container(border=True):
         else:
             st.session_state["trip_request"] = {
                 "destination": destination_label,
+                "origin_city": origin_city,
                 "travelers": int(travelers),
                 "budget": int(budget),
                 "departure_date": start_date.isoformat(),
@@ -157,6 +171,8 @@ if "trip_request" in st.session_state:
                             destination["destination_id"], conditions, data_dir=data_dir
                         )
                     st.session_state["active_catalogs"] = catalogs
+                    st.session_state["active_city_transport_index"] = data["city_transport"]
+                    st.session_state["active_destination"] = destination
                     st.session_state["active_destination_id"] = destination["destination_id"]
                     st.session_state["travel_cart"] = create_travel_cart(
                         destination_id=str(destination["destination_id"]),
@@ -173,7 +189,78 @@ if "active_catalogs" in st.session_state:
     st.divider()
     st.header(f"{catalogs['destination']['city']} 여행 탐색")
 
-    tab_attractions, tab_food, tab_stays = st.tabs(["관광지", "음식점·메뉴", "숙박"])
+    tab_transport, tab_attractions, tab_food, tab_stays = st.tabs(["왕복 교통편", "관광지", "음식점·메뉴", "숙박"])
+
+
+    with tab_transport:
+        st.subheader("왕복 교통편 선택")
+        st.caption(f"{req['origin_city']} 출발 · {catalogs['destination']['city']} 도착 · {req['travelers']}명")
+        st.write("선택한 날짜의 TAGO 실제 운행정보를 조회합니다. 가는 편과 돌아오는 편은 각각 선택할 수 있습니다.")
+        if st.button("왕복 교통편 검색", key="search_round_trip_transport"):
+            try:
+                policy = {
+                    "earliest_departure": "06:00",
+                    "latest_destination_arrival": "14:00",
+                    "earliest_return_departure": "16:00",
+                    "latest_home_arrival": "23:59",
+                }
+                with st.spinner("TAGO에서 실제 운행정보를 조회하고 있어요..."):
+                    result = search_round_trip_transport(
+                        st.session_state["active_city_transport_index"],
+                        req["origin_city"],
+                        catalogs["destination"]["city"],
+                        req["departure_date"],
+                        req["return_date"],
+                        int(req["travelers"]),
+                        secrets=st.secrets,
+                        policy=policy,
+                    )
+                st.session_state["round_trip_transport_result"] = result
+                st.success(
+                    f"조회 완료 · 가는 편 {len(result['outbound'])}개 · "
+                    f"돌아오는 편 {len(result['inbound'])}개 · "
+                    f"노선 조회 {result['api_route_calls']}회"
+                )
+            except Exception as exc:
+                st.error(f"교통편 검색 실패: {type(exc).__name__}: {exc}")
+
+        transport_result = st.session_state.get("round_trip_transport_result")
+        if transport_result and transport_result.get("destination_city") == catalogs["destination"]["city"]:
+            for direction, label in [("outbound", "가는 편"), ("inbound", "돌아오는 편")]:
+                options = transport_result.get(direction, [])
+                st.markdown(f"### {label}")
+                if not options:
+                    st.info(f"{label} 실제 운행정보가 없어요. 날짜, 출발 도시, API Key 또는 해당 노선의 운행 여부를 확인해 주세요.")
+                    continue
+                labels = [
+                    f"{x['departure_time'][11:16]} {x['departure']} → {x['arrival']} "
+                    f"({x['type']} · {x['grade']}) · {x['duration_min']}분 · "
+                    f"1인 {x['price']:,}원 / 총 {x['total_price']:,}원"
+                    for x in options
+                ]
+                selected_index = st.selectbox(
+                    f"{label} 운행편", range(len(options)),
+                    format_func=lambda i, labels=labels: labels[i],
+                    key=f"selected_transport_{direction}",
+                )
+                selected_option = options[selected_index]
+                st.caption(f"예약 안내: {selected_option['booking_url']} · 운임 출처: {selected_option['price_source']}")
+                if st.button(f"{label} 선택하기", key=f"add_transport_{direction}"):
+                    add_or_update_cart_item(
+                        st.session_state["travel_cart"],
+                        f"{selected_option['departure']} → {selected_option['arrival']} ({selected_option['type']}, {selected_option['grade']})",
+                        "transport", int(selected_option["price"]),
+                        quantity=int(req["travelers"]),
+                        source="TAGO 실제 요청 날짜 조회 운임",
+                        is_estimate=False,
+                        metadata=selected_option,
+                        slot=direction,
+                    )
+                    st.success(f"{label}을 장바구니에 반영했어요. 총 {selected_option['total_price']:,}원")
+                    st.rerun()
+            if transport_result.get("errors"):
+                with st.expander("일부 노선 조회 오류 확인"):
+                    st.dataframe(transport_result["errors"], use_container_width=True, hide_index=True)
 
     with tab_attractions:
         st.subheader("관광지 탐색")
