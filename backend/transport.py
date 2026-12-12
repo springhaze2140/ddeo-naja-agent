@@ -52,7 +52,7 @@ def build_transport_options(regional_transport_options: dict, destination_id: st
 
 import math
 import re
-import time
+import time as time_module
 from functools import lru_cache
 from urllib.parse import unquote
 
@@ -121,7 +121,7 @@ def _parse_tago_datetime(value: object) -> datetime | None:
 def _fetch_tago_route(service: str, dep_id: str, arr_id: str,
                       travel_date: str, api_key: str) -> list[dict]:
     cache_key = (service, str(dep_id), str(arr_id), travel_date)
-    now = time.time()
+    now = time_module.time()
     cached = _TRANSPORT_MEMORY_CACHE.get(cache_key)
     if cached and now - cached[0] < _TRANSPORT_CACHE_TTL:
         return cached[1]
@@ -163,7 +163,7 @@ def _fetch_tago_route(service: str, dep_id: str, arr_id: str,
         if len(rows) >= total or not page_rows:
             break
         page += 1
-        time.sleep(0.15)
+        time_module.sleep(0.15)
 
     _TRANSPORT_MEMORY_CACHE[cache_key] = (now, rows)
     return rows
