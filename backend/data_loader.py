@@ -27,7 +27,6 @@ CORE_JSON_FILES = (
     "transport_schedule_cache.json",
     "transport_route_index.json",
     "local_route_cache.json",
-    "regional_summary.json",
 )
 
 OPTIONAL_JSON_FILES = (
