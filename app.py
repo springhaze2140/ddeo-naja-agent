@@ -12,6 +12,7 @@ from backend.travel_service import load_and_prepare_destination
 from backend.restaurants import filter_food_catalog
 from backend.attractions import filter_attractions
 from backend.accommodation import filter_accommodation_catalog
+from backend.cart import create_travel_cart, add_or_update_cart_item, remove_cart_item, calculate_cart_budget
 
 st.set_page_config(
     page_title="떠나자 | 나만의 여행 플래너",
@@ -156,7 +157,7 @@ if "trip_request" in st.session_state:
                         )
                     st.session_state["active_catalogs"] = catalogs
                     st.session_state["active_destination_id"] = destination["destination_id"]
-                    st.success("지역 데이터 로딩 완료!")
+                    st.session_state["travel_cart"] = create_travel_cart(\n                        destination_id=str(destination["destination_id"]),\n                        destination_name=destination.get("city", req["destination"]),\n                        budget=req["budget"],\n                        travelers=req["travelers"],\n                    )\n                    st.success("지역 데이터 로딩 완료! 이제 관광지·음식점·숙박을 장바구니에 담을 수 있어요.")
             except Exception as exc:
                 st.error(f"데이터 로딩 실패: {type(exc).__name__}: {exc}")
 
@@ -185,6 +186,7 @@ if "active_catalogs" in st.session_state:
             image_only, overview_only,
         )
         st.caption(f"검색 결과 {len(found)}곳")
+        cart = st.session_state.get("travel_cart")
         for place in found[:30]:
             with st.container(border=True):
                 left, right = st.columns([1, 2])
@@ -197,6 +199,17 @@ if "active_catalogs" in st.session_state:
                     st.markdown(f"**{place['name']}** · {place['priority_label']}")
                     st.caption(f"{place['category']} · {place['address']}")
                     st.write(place.get("overview") or "공식 소개문이 확보되지 않았습니다.")
+                    st.caption("입장료 정보는 확보되지 않아 현재 예산에는 포함하지 않습니다.")
+                    if st.button("관광지 장바구니 담기", key=f"add_attraction_{place['id']}"):
+                        add_or_update_cart_item(
+                            cart, place["name"], "attraction", 0, quantity=1,
+                            source=place.get("source", "TourAPI"),
+                            is_estimate=True,
+                            metadata={"contentid": place["id"], "address": place.get("address"),
+                                      "image_url": place.get("image_url"), "price_status": "입장료 미확보"},
+                            slot=f"attraction_{place['id']}",
+                        )
+                        st.success(f"{place['name']}을(를) 담았어요.")
 
     with tab_food:
         st.subheader("음식점 메뉴 탐색")
@@ -214,11 +227,24 @@ if "active_catalogs" in st.session_state:
             menu_keyword or None, cuisine, min_price, max_price,
         )
         st.caption(f"검색 결과 {len(foods)}개 메뉴")
-        st.dataframe([
-            {"음식점": x["restaurant_name"], "메뉴": x["menu_name"],
-             "유형": x["cuisine_type"], "가격": x["price"], "주소": x["address"]}
-            for x in foods[:100]
-        ], use_container_width=True, hide_index=True)
+        cart = st.session_state.get("travel_cart")
+        for food in foods[:50]:
+            with st.container(border=True):
+                left, right = st.columns([4, 1])
+                with left:
+                    st.markdown(f"**{food['restaurant_name']}** · {food['menu_name']}")
+                    st.caption(f"{food['cuisine_type']} · {food['address']}")
+                    st.write(f"1인 {food['price']:,}원 · {req['travelers']}명 기준 {food['price'] * req['travelers']:,}원")
+                with right:
+                    if st.button("담기", key=f"add_food_{food['id']}"):
+                        add_or_update_cart_item(
+                            cart, f"{food['restaurant_name']} - {food['menu_name']}",
+                            "food", food["price"], quantity=req["travelers"],
+                            source=food.get("price_source", "등록 가격"),
+                            is_estimate=food.get("is_estimate", False),
+                            metadata=food, slot=f"food_{food['id']}",
+                        )
+                        st.success("음식 메뉴를 장바구니에 담았어요.")
 
     with tab_stays:
         st.subheader("숙박시설 및 객실 탐색")
@@ -229,12 +255,50 @@ if "active_catalogs" in st.session_state:
             keyword=stay_keyword or None,
         )
         st.caption(f"검색 결과 {len(stays)}개 객실")
-        st.dataframe([
-            {"숙박시설": x["name"], "객실": x["room_name"],
-             "필요 객실 수": x["room_count"], "숙박 일수": x["nights"],
-             "총 숙박비": x["price"], "1인 부담액": round(x["total_price_per_person"])}
-            for x in stays[:100]
-        ], use_container_width=True, hide_index=True)
+        cart = st.session_state.get("travel_cart")
+        for stay in stays[:50]:
+            with st.container(border=True):
+                st.markdown(f"**{stay['name']}** · {stay['room_name']}")
+                st.caption(f"{stay['nights']}박 · 필요 객실 {stay['room_count']}개 · {stay['base_count']}인 기준 객실")
+                st.write(f"총 숙박비 {stay['price']:,}원 · 1인 부담액 약 {round(stay['total_price_per_person']):,}원")
+                if st.button("숙박 장바구니 담기", key=f"add_stay_{stay['id']}"):
+                    add_or_update_cart_item(
+                        cart, f"{stay['name']} - {stay['room_name']}",
+                        "accommodation", stay["price"], quantity=1,
+                        source=stay.get("price_source", "객실 가격 데이터"),
+                        is_estimate=True, metadata=stay,
+                        slot="selected_accommodation",
+                    )
+                    st.success("숙박시설을 장바구니에 담았어요.")
 
 st.divider()
 st.markdown('<p class="caption-soft">떠나자 · 문득 삶이 낯설어질 땐, 떠나자.</p>', unsafe_allow_html=True)
+
+
+# Persistent per-session travel cart summary
+if "travel_cart" in st.session_state:
+    cart = st.session_state["travel_cart"]
+    summary = calculate_cart_budget(cart)
+    st.divider()
+    st.header("🧳 나의 여행 장바구니")
+    m1, m2, m3 = st.columns(3)
+    m1.metric("총예산", f"{summary['budget']:,}원")
+    m2.metric("현재 선택 금액", f"{summary['total_cost']:,}원")
+    m3.metric("남은 예산", f"{summary['remaining_budget']:,}원")
+    st.progress(min(summary["usage_rate"] / 100, 1.0))
+    st.caption(f"예산 사용률 {summary['usage_rate']}% · 선택 항목 {summary['item_count']}개")
+    if cart["items"]:
+        for item in list(cart["items"]):
+            row1, row2 = st.columns([5, 1])
+            with row1:
+                price_note = " (가격 미확보)" if item["category"] == "attraction" else ""
+                st.write(f"**{item['name']}**{price_note} · {item['total_price']:,}원")
+                st.caption(f"{item['category']} · 수량 {item['quantity']}")
+            with row2:
+                if st.button("삭제", key=f"remove_{item['item_id']}"):
+                    remove_cart_item(cart, item["item_id"])
+                    st.rerun()
+    else:
+        st.info("아직 선택한 항목이 없습니다. 관광지·음식점·숙박 탭에서 '담기'를 눌러보세요.")
+    if not summary["within_budget"]:
+        st.warning(f"예산을 {summary['exceeded_amount']:,}원 초과했어요.")
