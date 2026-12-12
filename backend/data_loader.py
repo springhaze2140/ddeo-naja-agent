@@ -290,3 +290,17 @@ def data_inventory(data_dir: str | Path | None = None) -> dict:
         "files": files,
         "size_bytes": sum((root / name).stat().st_size for name in files),
     }
+
+
+def restore_bundled_travel_data(archive_path: str | Path,
+                                destination: str | Path | None = None) -> dict:
+    """Extract the repository-bundled ZIP once per server filesystem and validate it."""
+    archive = Path(archive_path).expanduser().resolve()
+    if not archive.is_file():
+        return {"available": False, "reason": "bundled archive not found", "data_dir": None}
+    target = Path(destination or (Path("/tmp") / "ddeo_naja_travel_data")).resolve()
+    report = validate_data_directory(target) if target.is_dir() else {"valid": False}
+    if not report.get("valid"):
+        extract_travel_data_archive(archive, target, overwrite=True)
+        report = validate_data_directory(target)
+    return {"available": bool(report.get("valid")), "data_dir": str(target), "validation": report}
