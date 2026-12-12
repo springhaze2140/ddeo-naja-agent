@@ -13,6 +13,7 @@ from backend.restaurants import filter_food_catalog
 from backend.attractions import filter_attractions
 from backend.accommodation import filter_accommodation_catalog
 from backend.cart import create_travel_cart, add_or_update_cart_item, remove_cart_item, calculate_cart_budget
+from backend.knapsack import build_food_knapsack_candidates, solve_01_knapsack
 
 st.set_page_config(
     page_title="떠나자 | 나만의 여행 플래너",
@@ -251,6 +252,73 @@ if "active_catalogs" in st.session_state:
                             metadata=food, slot=f"food_{food['id']}",
                         )
                         st.success("음식 메뉴를 장바구니에 담았어요.")
+
+        st.divider()
+        st.subheader("🍽️ 예산에 맞는 메뉴 조합 추천")
+        st.caption("선택하지 않은 메뉴 중에서 예산 안에 들어오는 조합을 0/1 Knapsack으로 탐색합니다. 추천 점수는 음식 유형별 선호도 입력을 사용합니다.")
+
+        cart = st.session_state.get("travel_cart")
+        already_selected_ids = {
+            item.get("metadata", {}).get("id")
+            for item in cart["items"]
+            if item.get("category") == "food"
+        }
+        food_budget = st.number_input(
+            "식비 추천 예산 (전체 인원 기준, 원)",
+            min_value=0,
+            max_value=max(0, int(req["budget"])),
+            value=min(50000 * int(req["travelers"]), int(req["budget"])),
+            step=5000,
+            key="food_knapsack_budget",
+        )
+        score_cols = st.columns(5)
+        cuisine_scores = {}
+        for col, cuisine_name in zip(
+            score_cols, ["한식", "중식", "일식", "양식", "기타요식업"]
+        ):
+            with col:
+                cuisine_scores[cuisine_name] = st.slider(
+                    cuisine_name, min_value=1, max_value=5, value=3,
+                    key=f"food_score_{cuisine_name}",
+                )
+
+        if st.button("식비 최적 조합 추천받기", key="run_food_knapsack"):
+            candidates = build_food_knapsack_candidates(
+                catalogs["food"], already_selected_ids,
+                cuisine_scores, int(req["travelers"]),
+            )
+            result = solve_01_knapsack(candidates, int(food_budget))
+            st.session_state["food_knapsack_result"] = result
+            st.session_state["food_knapsack_destination"] = st.session_state.get("active_destination_id")
+            st.success(
+                f"추천 조합을 찾았어요: {len(result['selected_items'])}개 메뉴 · "
+                f"총 {result['total_cost']:,}원 · 잔여 식비 {result['remaining_budget']:,}원"
+            )
+
+        result = st.session_state.get("food_knapsack_result")
+        if result and st.session_state.get("food_knapsack_destination") == st.session_state.get("active_destination_id"):
+            st.markdown("**추천 메뉴 조합**")
+            for recommended in result["selected_items"]:
+                st.write(
+                    f"- {recommended['restaurant_name']} · {recommended['name']} "
+                    f"({recommended['unit_price']:,}원/인, 전체 {recommended['weight']:,}원)"
+                )
+            if st.button("추천 메뉴를 장바구니에 담기", key="add_knapsack_recommendations"):
+                for recommended in result["selected_items"]:
+                    food = recommended["metadata"]
+                    add_or_update_cart_item(
+                        cart,
+                        f"{food['restaurant_name']} - {food['menu_name']}",
+                        "food",
+                        food["price"],
+                        quantity=int(req["travelers"]),
+                        source=food.get("price_source", "등록 가격"),
+                        is_estimate=food.get("is_estimate", False),
+                        metadata=food,
+                        slot=f"food_{food['id']}",
+                    )
+                st.success("추천 메뉴를 장바구니에 반영했어요.")
+                st.rerun()
 
     with tab_stays:
         st.subheader("숙박시설 및 객실 탐색")
