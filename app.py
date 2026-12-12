@@ -157,7 +157,12 @@ if "trip_request" in st.session_state:
                         )
                     st.session_state["active_catalogs"] = catalogs
                     st.session_state["active_destination_id"] = destination["destination_id"]
-                    st.session_state["travel_cart"] = create_travel_cart(\n                        destination_id=str(destination["destination_id"]),\n                        destination_name=destination.get("city", req["destination"]),\n                        budget=req["budget"],\n                        travelers=req["travelers"],\n                    )\n                    st.success("지역 데이터 로딩 완료! 이제 관광지·음식점·숙박을 장바구니에 담을 수 있어요.")
+                    st.session_state["travel_cart"] = create_travel_cart(
+                        destination_id=str(destination["destination_id"]),
+                        destination_name=destination.get("city", req["destination"]),
+                        budget=req["budget"],
+                        travelers=req["travelers"],
+                    )\n                    st.success("지역 데이터 로딩 완료! 이제 관광지·음식점·숙박을 장바구니에 담을 수 있어요.")
             except Exception as exc:
                 st.error(f"데이터 로딩 실패: {type(exc).__name__}: {exc}")
 
