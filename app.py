@@ -139,7 +139,7 @@ if "trip_request" in st.session_state:
                 # Registry IDs and display names come from the exported Colab dataset.
                 registry = load_destination_registry(data_dir)
                 destination = next(
-                    (x for x in registry if x.get("city") == req["destination"]),
+                    (x for x in registry if x.get("city", "").startswith(req["destination"])),
                     None,
                 )
                 if destination is None:
