@@ -60,11 +60,19 @@ div.stButton > button[kind="primary"] {
 st.subheader("어디로 떠나볼까요?")
 st.write("여행 지역과 예산, 취향을 입력하면 떠나자가 여행 계획을 함께 구성합니다.")
 
-# Prefer the ZIP committed under data/. Restore it after each fresh Streamlit runtime.
+# Load the repository-bundled ZIP from the deployed repository root.
 @st.cache_resource(show_spinner="떠나자 여행 데이터를 준비하고 있어요...")
 def _load_bundled_data_once():
-    archive = Path(__file__).resolve().parent / "data" / "travel_agent_final_20261213_014604.zip"
-    return restore_bundled_travel_data(archive)
+    repo_root = Path(__file__).resolve().parent
+    candidates = [
+        repo_root / "data" / "travel_agent_final_20261213_014604.zip",
+        Path.cwd() / "data" / "travel_agent_final_20261213_014604.zip",
+    ]
+    archive = next((p for p in candidates if p.is_file()), candidates[0])
+    result = restore_bundled_travel_data(archive)
+    result["archive_path_checked"] = str(archive)
+    result["archive_exists"] = archive.is_file()
+    return result
 
 bundled_data = _load_bundled_data_once()
 if bundled_data.get("available"):
@@ -72,13 +80,16 @@ if bundled_data.get("available"):
 else:
     default_data_dir = get_data_dir()
 
-# Manual upload remains as a fallback for local development only.
 data_dir = Path(st.session_state.get("ddeo_data_dir", default_data_dir))
 inventory = data_inventory(data_dir)
 if inventory["available"] and validate_data_directory(data_dir)["valid"]:
     st.caption("여행 데이터 자동 연결 완료")
 else:
-    st.error("여행 데이터 자동 연결에 실패했습니다. 관리자에게 문의해 주세요.")
+    st.error("여행 데이터 자동 연결에 실패했습니다.")
+    with st.expander("자동 연결 진단 정보"):
+        st.json(bundled_data)
+        st.write("확인한 ZIP 경로:", bundled_data.get("archive_path_checked"))
+        st.write("ZIP 파일 존재:", bundled_data.get("archive_exists"))
 
 with st.container(border=True):
     c1, c2, c3 = st.columns(3)
