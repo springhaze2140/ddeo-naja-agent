@@ -15,6 +15,9 @@ from backend.accommodation import filter_accommodation_catalog
 from backend.cart import create_travel_cart, add_or_update_cart_item, remove_cart_item, calculate_cart_budget
 from backend.transport import search_round_trip_transport
 from backend.knapsack import build_food_knapsack_candidates, solve_01_knapsack
+from backend.rag import open_tour_collection, search_tour_places, rerank_tour_places
+from backend.route_planner import optimize_selected_attractions
+from backend.config import get_secret
 
 st.set_page_config(
     page_title="떠나자 | 나만의 여행 플래너",
@@ -189,7 +192,7 @@ if "active_catalogs" in st.session_state:
     st.divider()
     st.header(f"{catalogs['destination']['city']} 여행 탐색")
 
-    tab_transport, tab_attractions, tab_food, tab_stays = st.tabs(["왕복 교통편", "관광지", "음식점·메뉴", "숙박"])
+    tab_transport, tab_attractions, tab_food, tab_stays, tab_rag, tab_route = st.tabs(["왕복 교통편", "관광지", "음식점·메뉴", "숙박", "AI 취향 추천", "경로 최적화"])
 
 
     with tab_transport:
@@ -261,6 +264,124 @@ if "active_catalogs" in st.session_state:
             if transport_result.get("errors"):
                 with st.expander("일부 노선 조회 오류 확인"):
                     st.dataframe(transport_result["errors"], use_container_width=True, hide_index=True)
+
+
+    with tab_rag:
+        st.subheader("✨ AI 취향 기반 관광지 추천")
+        st.write("가고 싶은 여행의 분위기나 활동을 자연어로 적어 주세요.")
+        preference = st.text_area(
+            "여행 취향",
+            placeholder="예: 바다를 보며 조용히 산책하고 사진 찍기 좋은 곳, 사람이 너무 붐비지 않는 곳",
+            key="rag_user_preference",
+        )
+        rag_top_k = st.slider("검색할 후보 수", min_value=3, max_value=12, value=8, key="rag_top_k")
+        if st.button("내 취향에 맞는 관광지 찾기", key="run_rag_recommendation"):
+            if not preference.strip():
+                st.warning("여행 취향을 먼저 입력해 주세요.")
+            else:
+                try:
+                    with st.spinner("의미 기반 검색과 AI 재평가를 진행하고 있어요..."):
+                        collection = open_tour_collection(data_dir)
+                        candidates = search_tour_places(
+                            collection, preference, top_k=rag_top_k,
+                            city=catalogs["destination"].get("city"),
+                        )
+                        if not candidates:
+                            candidates = search_tour_places(
+                                collection, preference, top_k=rag_top_k
+                            )
+                        ranked = rerank_tour_places(preference, candidates, top_k=5)
+                    st.session_state["rag_recommendations"] = ranked
+                    st.session_state["rag_recommendation_destination"] = st.session_state["active_destination_id"]
+                except Exception as exc:
+                    st.error(f"AI 추천 실패: {type(exc).__name__}: {exc}")
+        ranked = st.session_state.get("rag_recommendations", [])
+        if ranked and st.session_state.get("rag_recommendation_destination") == st.session_state.get("active_destination_id"):
+            for index, item in enumerate(ranked, start=1):
+                with st.container(border=True):
+                    st.markdown(f"**{index}. {item['name']}**")
+                    st.caption(f"의미 유사도 {item['similarity']:.3f} · AI 추천도 {item['llm_score']}/100")
+                    st.write(item["recommendation_reason"])
+                    match = next((p for p in catalogs["attractions"] if str(p["id"]) == str(item["id"])), None)
+                    if match and st.button("추천 관광지 장바구니 담기", key=f"rag_add_{item['id']}"):
+                        add_or_update_cart_item(
+                            st.session_state["travel_cart"], match["name"], "attraction", 0,
+                            quantity=1, source="RAG + LLM reranking",
+                            is_estimate=True,
+                            metadata={"contentid": match["id"], "recommendation_reason": item["recommendation_reason"],
+                                      "price_status": "입장료 미확보"},
+                            slot=f"attraction_{match['id']}",
+                        )
+                        st.success("추천 관광지를 장바구니에 담았어요.")
+        elif st.session_state.get("rag_recommendation_destination") == st.session_state.get("active_destination_id"):
+            st.info("아직 AI 추천 결과가 없습니다.")
+
+    with tab_route:
+        st.subheader("🗺️ 관광지 방문 순서 최적화")
+        eligible_places = [
+            p for p in catalogs["attractions"]
+            if p.get("has_coordinates") and p.get("latitude") is not None
+            and p.get("longitude") is not None
+        ]
+        if not eligible_places:
+            st.warning("좌표가 확보된 관광지가 없습니다.")
+        else:
+            selected_names = st.multiselect(
+                "방문할 관광지 (2~6곳)",
+                options=[p["name"] for p in eligible_places],
+                default=[],
+                max_selections=6,
+                key="route_selected_names",
+                help="선택한 관광지를 모두 방문하는 순서를 이동시간 기준으로 탐색합니다.",
+            )
+            selected_places = [p for p in eligible_places if p["name"] in selected_names]
+            if len(selected_places) >= 2:
+                start_name = st.selectbox(
+                    "출발 관광지",
+                    options=selected_names,
+                    key="route_start_name",
+                )
+                st.caption("대중교통은 ODsay Server Key가 필요합니다. 현재 Web Key만 등록되어 있다면 대중교통 간선 조회는 인증되지 않으며, 가까운 관광지의 도보 추정 간선만 활용할 수 있습니다.")
+                if st.button("최적 방문 순서 계산", key="run_route_optimization"):
+                    server_key = get_secret("ODSAY_SERVER_KEY") or get_secret("ODSAY_API_KEY")
+                    if not server_key:
+                        st.error("ODsay Server Key가 Streamlit Secrets에 등록되어 있지 않습니다.")
+                    else:
+                        try:
+                            start_place = next(p for p in selected_places if p["name"] == start_name)
+                            with st.spinner("관광지 간 이동 경로를 조회하고 최적 순서를 계산하고 있어요..."):
+                                route_result = optimize_selected_attractions(
+                                    selected_places, start_place["id"],
+                                    api_key=server_key,
+                                    travelers=int(req["travelers"]),
+                                )
+                            st.session_state["route_result"] = route_result
+                            st.session_state["route_destination"] = st.session_state["active_destination_id"]
+                        except Exception as exc:
+                            st.error(f"경로 최적화 실패: {type(exc).__name__}: {exc}")
+            else:
+                st.info("경로 최적화를 위해 관광지를 2곳 이상 선택해 주세요.")
+            route_result = st.session_state.get("route_result")
+            if route_result and st.session_state.get("route_destination") == st.session_state.get("active_destination_id"):
+                result = route_result["result"]
+                if result["success"]:
+                    st.success(f"추천 방문 순서 · 총 이동시간 {result['total_duration_min']}분")
+                    vertex_index = {p["id"]: p for p in selected_places}
+                    for order, place_id in enumerate(result["route"], start=1):
+                        place = vertex_index[place_id]
+                        st.write(f"{order}. {place['name']}")
+                    itinerary = route_result.get("itinerary")
+                    if itinerary:
+                        st.dataframe(itinerary["itinerary"], use_container_width=True, hide_index=True)
+                        if itinerary["fare_complete"] and itinerary["total_fare"] is not None:
+                            st.metric("현지 교통비 합계", f"{itinerary['total_fare']:,}원")
+                        else:
+                            st.info("일부 구간의 운임이 확인되지 않아 현지 교통비 합계는 표시하지 않습니다.")
+                else:
+                    st.warning(result["message"])
+                if route_result.get("errors"):
+                    with st.expander("경로 조회 오류 및 도보 대체 확인"):
+                        st.dataframe(route_result["errors"], use_container_width=True, hide_index=True)
 
     with tab_attractions:
         st.subheader("관광지 탐색")
