@@ -423,7 +423,7 @@ if "active_catalogs" in st.session_state:
                 else:
                     start_day = date.fromisoformat(req["departure_date"])
                     end_day = date.fromisoformat(req["return_date"])
-                    day_count = max(1, (end_day - start_day).days)
+                    day_count = max(1, (end_day - start_day).days + 1)
                     items = cart.get("items", [])
                     outbound = next((x for x in items if x.get("slot") == "outbound"), None)
                     inbound = next((x for x in items if x.get("slot") == "inbound"), None)
