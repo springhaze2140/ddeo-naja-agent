@@ -326,22 +326,43 @@ if "active_catalogs" in st.session_state:
             st.warning("좌표가 확보된 관광지가 없습니다.")
         else:
             cart = st.session_state.get("travel_cart", {"items": []})
-            cart_attraction_ids = {str(item.get("metadata", {}).get("contentid")) for item in cart.get("items", []) if item.get("category") == "attraction"}
-            default_route_names = [p["name"] for p in eligible_places if str(p["id"]) in cart_attraction_ids][:6]
+            cart_attraction_ids = {
+                str(item.get("metadata", {}).get("contentid"))
+                for item in cart.get("items", [])
+                if item.get("category") == "attraction"
+            }
+            default_route_names = [
+                p["name"] for p in eligible_places
+                if str(p["id"]) in cart_attraction_ids
+            ][:6]
+            # Refresh default selections when the cart attraction IDs change.
+            import hashlib
+            cart_signature = hashlib.sha1(
+                "|".join(sorted(cart_attraction_ids)).encode("utf-8")
+            ).hexdigest()[:10]
+            route_widget_key = "route_selected_names_{}_{}".format(
+                st.session_state["active_destination_id"], cart_signature
+            )
             selected_names = st.multiselect(
                 "방문할 관광지 (2~6곳)",
                 options=[p["name"] for p in eligible_places],
                 default=default_route_names,
                 max_selections=6,
-                key="route_selected_names",
-                help="관광지 탭에서 장바구니에 담은 관광지가 기본 선택됩니다.",
+                key=route_widget_key,
+                help="관광지 탭에서 장바구니에 담은 관광지가 자동 선택됩니다. 이 목록에서 직접 추가·변경할 수도 있습니다.",
             )
             selected_places = [p for p in eligible_places if p["name"] in selected_names]
             if len(selected_places) >= 2:
+                start_widget_key = "route_start_name_{}_{}".format(
+                    st.session_state["active_destination_id"], cart_signature
+                )
+                previous_start = st.session_state.get(start_widget_key)
+                start_default = selected_names.index(previous_start) if previous_start in selected_names else 0
                 start_name = st.selectbox(
                     "출발 관광지",
                     options=selected_names,
-                    key="route_start_name",
+                    index=start_default,
+                    key=start_widget_key,
                 )
                 web_key = get_secret("ODSAY_WEB_KEY")
                 if not web_key:
