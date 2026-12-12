@@ -88,8 +88,9 @@ with st.expander("여행 데이터 연결", expanded=not inventory["available"])
             st.error("데이터 검증이 완료되지 않았습니다. 누락 파일: " + ", ".join(report["missing_files"]))
     else:
         st.info("Colab Cell 231에서 만든 최종 ZIP을 업로드하면 이 실행 환경에서 데이터를 확인할 수 있습니다.")
-    uploaded_zip = st.file_uploader("최종 여행 데이터 ZIP 업로드", type=["zip"], key="travel_data_zip")
-    if uploaded_zip and st.button("데이터 복원 및 검증", key="restore_travel_data"):
+    if not (inventory["available"] and validate_data_directory(data_dir)["valid"]):
+        uploaded_zip = st.file_uploader("최종 여행 데이터 ZIP 업로드", type=["zip"], key="travel_data_zip")
+        if uploaded_zip and st.button("데이터 복원 및 검증", key="restore_travel_data"):
         try:
             temp_zip = Path("/tmp/ddeo_naja_upload.zip")
             temp_zip.write_bytes(uploaded_zip.getvalue())
