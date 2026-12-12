@@ -71,8 +71,6 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(distances["C"], 15)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 from backend.attractions import rank_attractions, filter_attractions
 from backend.restaurants import build_food_catalog, filter_food_catalog
@@ -137,3 +135,6 @@ class CatalogTests(unittest.TestCase):
         )
         self.assertEqual(result[0]["total_price"], 60000)
 
+
+if __name__ == "__main__":
+    unittest.main()
