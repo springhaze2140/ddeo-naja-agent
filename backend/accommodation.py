@@ -31,8 +31,6 @@ def calculate_room_stay_cost(room: dict, trip_conditions: dict,
     if not base_count or base_count <= 0 or (max_count and max_count < base_count):
         return None
     travelers = int(trip_conditions["travelers"])
-    if max_count and travelers > max_count:
-        return None
     room_count = math.ceil(travelers / base_count)
     nightly_prices = []
     for stay_date in get_stay_dates(trip_conditions):
