@@ -425,20 +425,6 @@ if "active_catalogs" in st.session_state:
                             st.metric("현지 교통비 합계", f"{itinerary['total_fare']:,}원")
                         else:
                             st.info("일부 구간의 운임이 확인되지 않아 현지 교통비 합계는 표시하지 않습니다.")
-                    if st.button("최적 방문 관광지를 장바구니에 반영", key="sync_route_attractions_to_cart"):
-                        for place_id in result["route"]:
-                            place = vertex_index.get(str(place_id))
-                            if not place:
-                                continue
-                            add_or_update_cart_item(
-                                st.session_state["travel_cart"], place["name"], "attraction", 0,
-                                quantity=1, source="TourAPI", is_estimate=True,
-                                metadata={"contentid": str(place["id"]), "address": place.get("address"), "image_url": place.get("image_url"), "price_status": "입장료 미확보"},
-                                slot=f"attraction_{place['id']}",
-                            )
-                        st.session_state["planned_route_ids"] = [str(x) for x in result["route"]]
-                        st.success("최적 방문 순서의 관광지를 장바구니에 반영했어요.")
-                        st.rerun()
                     if itinerary:
                         priced_legs = [
                             (a, b, route_result["graph"].get(str(a), {}).get(str(b), {}))
