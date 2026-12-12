@@ -25,6 +25,11 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+## Bundled dataset deployment
+- Upload the approved `travel_agent_final_20261213_014604.zip` to `data/` in this private repository.
+- Streamlit automatically extracts it to the instance temporary directory on startup; users no longer need to upload the ZIP on each visit.
+- The extracted copy is ephemeral and is rebuilt from the committed ZIP after a fresh runtime. Keep the repository private and never include API keys or user data in the archive.
+
 ## 설정
 - `OPENAI_API_KEY`, `ODSAY_API_KEY` 등은 환경변수 또는 Streamlit Secrets에 저장합니다.
 - `DDEONAJA_DATA_DIR`에 Colab에서 내보낸 `travel_data` 디렉터리 경로를 지정합니다.
