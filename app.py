@@ -162,7 +162,8 @@ if "trip_request" in st.session_state:
                         destination_name=destination.get("city", req["destination"]),
                         budget=req["budget"],
                         travelers=req["travelers"],
-                    )\n                    st.success("지역 데이터 로딩 완료! 이제 관광지·음식점·숙박을 장바구니에 담을 수 있어요.")
+                    )
+                    st.success("지역 데이터 로딩 완료! 이제 관광지·음식점·숙박을 장바구니에 담을 수 있어요.")
             except Exception as exc:
                 st.error(f"데이터 로딩 실패: {type(exc).__name__}: {exc}")
 
