@@ -352,6 +352,7 @@ if "active_catalogs" in st.session_state:
                 help="관광지 탭에서 장바구니에 담은 관광지가 자동 선택됩니다. 이 목록에서 직접 추가·변경할 수도 있습니다.",
             )
             selected_places = [p for p in eligible_places if p["name"] in selected_names]
+            start_name = None
             if len(selected_places) >= 2:
                 start_widget_key = "route_start_name_{}_{}".format(
                     st.session_state["active_destination_id"], cart_signature
