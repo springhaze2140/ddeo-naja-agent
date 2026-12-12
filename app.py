@@ -7,6 +7,7 @@ import streamlit as st
 from backend.data_loader import (
     data_inventory, get_data_dir, extract_travel_data_archive,
     validate_data_directory, load_destination_registry, load_json,
+    restore_bundled_travel_data,
 )
 from backend.travel_service import load_and_prepare_destination
 from backend.restaurants import filter_food_catalog
@@ -59,8 +60,20 @@ div.stButton > button[kind="primary"] {
 st.subheader("어디로 떠나볼까요?")
 st.write("여행 지역과 예산, 취향을 입력하면 떠나자가 여행 계획을 함께 구성합니다.")
 
-# Data connection status: local development uses DDEONAJA_DATA_DIR.
-data_dir = Path(st.session_state.get("ddeo_data_dir", get_data_dir()))
+# Prefer the ZIP committed under data/. Restore it after each fresh Streamlit runtime.
+@st.cache_resource(show_spinner="떠나자 여행 데이터를 준비하고 있어요...")
+def _load_bundled_data_once():
+    archive = Path(__file__).resolve().parent / "data" / "travel_agent_final_20261213_014604.zip"
+    return restore_bundled_travel_data(archive)
+
+bundled_data = _load_bundled_data_once()
+if bundled_data.get("available"):
+    default_data_dir = Path(bundled_data["data_dir"])
+else:
+    default_data_dir = get_data_dir()
+
+# Manual upload remains as a fallback for local development only.
+data_dir = Path(st.session_state.get("ddeo_data_dir", default_data_dir))
 inventory = data_inventory(data_dir)
 with st.expander("여행 데이터 연결", expanded=not inventory["available"]):
     if inventory["available"] and validate_data_directory(data_dir)["valid"]:
