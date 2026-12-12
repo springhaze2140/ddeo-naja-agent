@@ -91,22 +91,22 @@ with st.expander("여행 데이터 연결", expanded=not inventory["available"])
     if not (inventory["available"] and validate_data_directory(data_dir)["valid"]):
         uploaded_zip = st.file_uploader("최종 여행 데이터 ZIP 업로드", type=["zip"], key="travel_data_zip")
         if uploaded_zip and st.button("데이터 복원 및 검증", key="restore_travel_data"):
-        try:
-            temp_zip = Path("/tmp/ddeo_naja_upload.zip")
-            temp_zip.write_bytes(uploaded_zip.getvalue())
-            target_dir = Path("/tmp/ddeo_naja_travel_data")
-            extract_travel_data_archive(temp_zip, target_dir, overwrite=True)
-            report = validate_data_directory(target_dir)
-            if not report["valid"]:
-                st.error(f"데이터 검증 실패: {report}")
-            else:
-                st.session_state["ddeo_data_dir"] = str(target_dir)
-                st.success(f"복원 완료: {report['core_file_count']}/{report['core_file_total']} 필수 파일, 지역 데이터 {report['region_file_count']}개")
-                if report["missing_region_data"]:
-                    st.warning("일부 지역의 관광 데이터가 ZIP에 없습니다: " + ", ".join(report["missing_region_data"]))
-                st.rerun()
-        except Exception as exc:
-            st.error(f"복원 실패: {type(exc).__name__}: {exc}")
+            try:
+                temp_zip = Path("/tmp/ddeo_naja_upload.zip")
+                temp_zip.write_bytes(uploaded_zip.getvalue())
+                target_dir = Path("/tmp/ddeo_naja_travel_data")
+                extract_travel_data_archive(temp_zip, target_dir, overwrite=True)
+                report = validate_data_directory(target_dir)
+                if not report["valid"]:
+                    st.error(f"데이터 검증 실패: {report}")
+                else:
+                    st.session_state["ddeo_data_dir"] = str(target_dir)
+                    st.success(f"복원 완료: {report['core_file_count']}/{report['core_file_total']} 필수 파일, 지역 데이터 {report['region_file_count']}개")
+                    if report["missing_region_data"]:
+                        st.warning("일부 지역의 관광 데이터가 ZIP에 없습니다: " + ", ".join(report["missing_region_data"]))
+                    st.rerun()
+            except Exception as exc:
+                st.error(f"복원 실패: {type(exc).__name__}: {exc}")
 
 with st.container(border=True):
     c1, c2, c3 = st.columns(3)
