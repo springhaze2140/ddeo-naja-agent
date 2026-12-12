@@ -402,6 +402,92 @@ if "active_catalogs" in st.session_state:
                     with st.expander("경로 조회 오류 및 도보 대체 확인"):
                         st.dataframe(route_result["errors"], use_container_width=True, hide_index=True)
 
+    with tab_itinerary:
+        st.subheader("🗓️ 최종 여행 일정표")
+        st.caption("선택한 교통편, 최적 방문 순서, 장바구니 항목을 모아 일정 초안을 만듭니다. 확인되지 않은 영업시간이나 예약 시각은 임의로 만들지 않습니다.")
+        cart = st.session_state.get("travel_cart", {"items": []})
+        route_result = st.session_state.get("route_result")
+        route_is_current = bool(
+            route_result
+            and st.session_state.get("route_destination") == st.session_state.get("active_destination_id")
+            and route_result.get("result", {}).get("success")
+        )
+        if not route_is_current:
+            st.info("먼저 경로 최적화 탭에서 관광지 2곳 이상을 선택하고 방문 순서를 계산해 주세요.")
+        else:
+            if st.button("최종 일정표 만들기", type="primary", key="build_final_trip_itinerary"):
+                route_ids = [str(x) for x in route_result["result"]["route"]]
+                route_places = {str(p["id"]): p for p in catalogs["attractions"]}
+                if any(pid not in route_places for pid in route_ids):
+                    st.error("일부 관광지 정보를 찾지 못해 일정표를 만들 수 없습니다.")
+                else:
+                    start_day = date.fromisoformat(req["departure_date"])
+                    end_day = date.fromisoformat(req["return_date"])
+                    day_count = max(1, (end_day - start_day).days)
+                    items = cart.get("items", [])
+                    outbound = next((x for x in items if x.get("slot") == "outbound"), None)
+                    inbound = next((x for x in items if x.get("slot") == "inbound"), None)
+                    meals = [x for x in items if x.get("category") == "food"]
+                    stays = [x for x in items if x.get("category") == "accommodation"]
+                    schedule = []
+                    def add_schedule(day_no, category, title, detail, price, note=""):
+                        schedule.append({
+                            "날짜": (start_day.fromordinal(start_day.toordinal() + day_no - 1)).isoformat(),
+                            "일차": f"{day_no}일 차",
+                            "구분": category,
+                            "일정": title,
+                            "상세": detail,
+                            "예산 반영액": int(price or 0),
+                            "참고": note,
+                        })
+                    if outbound:
+                        meta = outbound.get("metadata", {})
+                        add_schedule(1, "이동", outbound["name"],
+                                     f"{meta.get('departure_time','')} 출발 · {meta.get('arrival_time','')} 도착",
+                                     outbound["total_price"], "선택한 TAGO 운행정보")
+                    for idx, pid in enumerate(route_ids):
+                        day_no = min(day_count, (idx * day_count // len(route_ids)) + 1)
+                        place = route_places[pid]
+                        add_schedule(day_no, "관광", place["name"],
+                                     f"{place.get('category','관광지')} · {place.get('address','주소 정보 없음')}",
+                                     0, "입장료 미확보 · Graph 최적 방문 순서")
+                    for idx, meal in enumerate(meals):
+                        day_no = min(day_count, idx + 1)
+                        add_schedule(day_no, "식사", meal["name"],
+                                     f"수량 {meal['quantity']} · {meal.get('source','가격 정보')}",
+                                     meal["total_price"], "식사 시각은 사용자가 조정")
+                    for stay in stays:
+                        add_schedule(1, "숙박", stay["name"],
+                                     f"객실: {stay.get('metadata',{}).get('room_name','선택 객실')}",
+                                     stay["total_price"], "체크인·체크아웃 시각 확인 필요")
+                    if inbound:
+                        meta = inbound.get("metadata", {})
+                        add_schedule(day_count, "귀가", inbound["name"],
+                                     f"{meta.get('departure_time','')} 출발 · {meta.get('arrival_time','')} 도착",
+                                     inbound["total_price"], "선택한 TAGO 운행정보")
+                    st.session_state["final_trip_schedule"] = schedule
+                    st.session_state["final_trip_schedule_destination"] = st.session_state["active_destination_id"]
+            schedule = st.session_state.get("final_trip_schedule", [])
+            if schedule and st.session_state.get("final_trip_schedule_destination") == st.session_state.get("active_destination_id"):
+                st.success("여행 일정 초안이 생성됐어요.")
+                st.dataframe(schedule, use_container_width=True, hide_index=True)
+                summary = calculate_cart_budget(cart)
+                e1, e2, e3 = st.columns(3)
+                e1.metric("총예산", f"{summary['budget']:,}원")
+                e2.metric("장바구니 반영액", f"{summary['total_cost']:,}원")
+                e3.metric("남은 예산", f"{summary['remaining_budget']:,}원")
+                st.caption("가격 미확보 관광지와 미확보 현지 이동비는 합계에서 제외됩니다. 일정의 날짜 배치는 초안이며 영업시간과 예약 가능 여부는 별도 확인이 필요합니다.")
+                import csv
+                from io import StringIO
+                output = StringIO()
+                writer = csv.DictWriter(output, fieldnames=list(schedule[0].keys()))
+                writer.writeheader()
+                writer.writerows(schedule)
+                st.download_button("일정표 CSV 다운로드", output.getvalue().encode("utf-8-sig"),
+                                   file_name="ddeonaja_trip_itinerary.csv", mime="text/csv")
+            else:
+                st.info("최종 일정표 만들기 버튼을 눌러 일정 초안을 생성하세요.")
+
     with tab_attractions:
         st.subheader("관광지 탐색")
         f1, f2, f3 = st.columns(3)
