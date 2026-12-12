@@ -383,21 +383,40 @@ if "active_catalogs" in st.session_state:
                             normalized_vertices = [{**p, "id": str(p["id"])} for p in selected_places]
                             result = optimize_visit_order(graph, normalized_vertices, str(start_place["id"]))
                             itinerary = build_itinerary(result, graph, normalized_vertices, travelers=int(req["travelers"])) if result.get("success") else None
-                            st.session_state["route_result"] = {"graph": graph, "errors": result_from_browser.get("errors", []), "result": result, "itinerary": itinerary}
+                            st.session_state["route_result"] = {
+                                "graph": graph,
+                                "errors": result_from_browser.get("errors", []),
+                                "result": result,
+                                "itinerary": itinerary,
+                                "vertices": normalized_vertices,
+                                "request_id": request_id,
+                            }
                             st.session_state["route_destination"] = st.session_state["active_destination_id"]
                         else:
                             st.error("ODsay Web API 호출 실패: " + result_from_browser.get("error", "알 수 없는 오류"))
             else:
                 st.info("경로 최적화를 위해 관광지를 2곳 이상 선택해 주세요.")
             route_result = st.session_state.get("route_result")
-            if route_result and st.session_state.get("route_destination") == st.session_state.get("active_destination_id"):
+            current_request_id = (
+                "|".join(sorted(str(p["id"]) for p in selected_places)) + "|" + start_name
+                if len(selected_places) >= 2 else None
+            )
+            route_is_current = bool(
+                route_result
+                and st.session_state.get("route_destination") == st.session_state.get("active_destination_id")
+                and route_result.get("request_id") == current_request_id
+            )
+            if route_result and not route_is_current:
+                st.info("관광지 선택이 변경되었어요. 최신 선택으로 경로를 다시 조회해 주세요.")
+            if route_is_current:
                 result = route_result["result"]
                 if result["success"]:
                     st.success(f"추천 방문 순서 · 총 이동시간 {result['total_duration_min']}분")
-                    vertex_index = {p["id"]: p for p in selected_places}
+                    vertex_index = {str(p["id"]): p for p in route_result.get("vertices", [])}
                     for order, place_id in enumerate(result["route"], start=1):
-                        place = vertex_index[place_id]
-                        st.write(f"{order}. {place['name']}")
+                        place = vertex_index.get(str(place_id))
+                        if place:
+                            st.write(f"{order}. {place['name']}")
                     itinerary = route_result.get("itinerary")
                     if itinerary:
                         st.dataframe(itinerary["itinerary"], use_container_width=True, hide_index=True)
@@ -407,7 +426,9 @@ if "active_catalogs" in st.session_state:
                             st.info("일부 구간의 운임이 확인되지 않아 현지 교통비 합계는 표시하지 않습니다.")
                     if st.button("최적 방문 관광지를 장바구니에 반영", key="sync_route_attractions_to_cart"):
                         for place_id in result["route"]:
-                            place = next(p for p in selected_places if str(p["id"]) == str(place_id))
+                            place = vertex_index.get(str(place_id))
+                            if not place:
+                                continue
                             add_or_update_cart_item(
                                 st.session_state["travel_cart"], place["name"], "attraction", 0,
                                 quantity=1, source="TourAPI", is_estimate=True,
@@ -417,6 +438,32 @@ if "active_catalogs" in st.session_state:
                         st.session_state["planned_route_ids"] = [str(x) for x in result["route"]]
                         st.success("최적 방문 순서의 관광지를 장바구니에 반영했어요.")
                         st.rerun()
+                    if itinerary:
+                        priced_legs = [
+                            (a, b, route_result["graph"].get(str(a), {}).get(str(b), {}))
+                            for a, b in zip(result["route"], result["route"][1:])
+                        ]
+                        priced_legs = [(a, b, edge) for a, b, edge in priced_legs if edge.get("price") is not None and int(edge.get("price") or 0) > 0]
+                        if priced_legs:
+                            if st.button("현지 교통비를 장바구니에 반영", key="sync_route_fares_to_cart"):
+                                for a, b, edge in priced_legs:
+                                    start_place = vertex_index.get(str(a), {})
+                                    end_place = vertex_index.get(str(b), {})
+                                    fare_per_person = int(edge["price"])
+                                    add_or_update_cart_item(
+                                        st.session_state["travel_cart"],
+                                        f"현지 이동: {start_place.get('name', a)} → {end_place.get('name', b)}",
+                                        "transport", fare_per_person,
+                                        quantity=int(req["travelers"]),
+                                        source="ODsay 조회 운임",
+                                        is_estimate=bool(edge.get("estimated", False)),
+                                        metadata={"from_id": str(a), "to_id": str(b), "duration_min": edge.get("duration_min"), "source": edge.get("source"), "fare_per_person": fare_per_person},
+                                        slot=f"local_route_{a}_{b}",
+                                    )
+                                st.success("확인된 현지 교통비를 인원수에 맞춰 장바구니에 반영했어요.")
+                                st.rerun()
+                        else:
+                            st.info("장바구니에 추가할 유료 대중교통 운임이 없습니다. 도보 구간이나 운임 미확보 구간은 제외됩니다.")
                 else:
                     st.warning(result["message"])
                 if route_result.get("errors"):
