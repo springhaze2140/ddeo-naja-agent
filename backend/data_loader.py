@@ -125,6 +125,7 @@ def validate_data_directory(data_dir: str | Path | None = None) -> dict:
     registry = load_json(root / "destination_registry.json", default=[])
     region_ids = {p.name.removesuffix("_tour_data.json") for p in region_files}
     registry_ids = {str(x.get("destination_id")) for x in registry}
+    # Partial regional coverage is allowed; missing city files are reported as warnings.
     missing_regions = sorted(registry_ids - region_ids)
 
     return {
@@ -143,7 +144,6 @@ def validate_data_directory(data_dir: str | Path | None = None) -> dict:
             root.is_dir()
             and not missing
             and bool(region_files)
-            and not missing_regions
             and bool(chroma_files)
             and not invalid_json
         ),
@@ -235,11 +235,16 @@ def load_application_data(data_dir: str | Path | None = None,
         raise RuntimeError(f"Travel data validation failed: {report}")
 
     registry = load_destination_registry(root)
+    available_region_ids = {
+        p.name.removesuffix("_tour_data.json")
+        for p in (root / "regions").glob("*_tour_data.json")
+    }
     regional = {
         str(destination["destination_id"]): load_region_tour_data(
             str(destination["destination_id"]), root
         )
         for destination in registry
+        if str(destination["destination_id"]) in available_region_ids
     }
     profiles = load_destination_profiles(root)
     inputs = load_destination_profile_inputs(root)
