@@ -191,7 +191,7 @@ if "active_catalogs" in st.session_state:
     st.divider()
     st.header(f"{catalogs['destination']['city']} 여행 탐색")
 
-    tab_transport, tab_attractions, tab_food, tab_stays, tab_rag, tab_route = st.tabs(["왕복 교통편", "관광지", "음식점·메뉴", "숙박", "AI 취향 추천", "경로 최적화"])
+    tab_transport, tab_attractions, tab_food, tab_stays, tab_rag, tab_route, tab_itinerary = st.tabs(["왕복 교통편", "관광지", "음식점·메뉴", "숙박", "AI 취향 추천", "경로 최적화", "최종 일정표"])
 
 
     with tab_transport:
@@ -325,13 +325,16 @@ if "active_catalogs" in st.session_state:
         if not eligible_places:
             st.warning("좌표가 확보된 관광지가 없습니다.")
         else:
+            cart = st.session_state.get("travel_cart", {"items": []})
+            cart_attraction_ids = {str(item.get("metadata", {}).get("contentid")) for item in cart.get("items", []) if item.get("category") == "attraction"}
+            default_route_names = [p["name"] for p in eligible_places if str(p["id"]) in cart_attraction_ids][:6]
             selected_names = st.multiselect(
                 "방문할 관광지 (2~6곳)",
                 options=[p["name"] for p in eligible_places],
-                default=[],
+                default=default_route_names,
                 max_selections=6,
                 key="route_selected_names",
-                help="선택한 관광지를 모두 방문하는 순서를 이동시간 기준으로 탐색합니다.",
+                help="관광지 탭에서 장바구니에 담은 관광지가 기본 선택됩니다.",
             )
             selected_places = [p for p in eligible_places if p["name"] in selected_names]
             if len(selected_places) >= 2:
@@ -381,6 +384,18 @@ if "active_catalogs" in st.session_state:
                             st.metric("현지 교통비 합계", f"{itinerary['total_fare']:,}원")
                         else:
                             st.info("일부 구간의 운임이 확인되지 않아 현지 교통비 합계는 표시하지 않습니다.")
+                    if st.button("최적 방문 관광지를 장바구니에 반영", key="sync_route_attractions_to_cart"):
+                        for place_id in result["route"]:
+                            place = next(p for p in selected_places if str(p["id"]) == str(place_id))
+                            add_or_update_cart_item(
+                                st.session_state["travel_cart"], place["name"], "attraction", 0,
+                                quantity=1, source="TourAPI", is_estimate=True,
+                                metadata={"contentid": str(place["id"]), "address": place.get("address"), "image_url": place.get("image_url"), "price_status": "입장료 미확보"},
+                                slot=f"attraction_{place['id']}",
+                            )
+                        st.session_state["planned_route_ids"] = [str(x) for x in result["route"]]
+                        st.success("최적 방문 순서의 관광지를 장바구니에 반영했어요.")
+                        st.rerun()
                 else:
                     st.warning(result["message"])
                 if route_result.get("errors"):
