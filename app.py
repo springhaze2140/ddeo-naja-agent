@@ -75,38 +75,10 @@ else:
 # Manual upload remains as a fallback for local development only.
 data_dir = Path(st.session_state.get("ddeo_data_dir", default_data_dir))
 inventory = data_inventory(data_dir)
-with st.expander("여행 데이터 연결", expanded=not inventory["available"]):
-    if inventory["available"] and validate_data_directory(data_dir)["valid"]:
-        st.success(f"데이터 디렉터리 확인: {inventory['file_count']}개 파일")
-        st.caption(inventory["path"])
-        report = validate_data_directory(data_dir)
-        if report["valid"]:
-            st.success(f"필수 데이터 검증 완료 · 지역 데이터 {report['region_file_count']}개 · ChromaDB 파일 {report['chroma_file_count']}개")
-            if report["missing_region_data"]:
-                st.warning("지역 관광 데이터가 없는 지역 코드: " + ", ".join(report["missing_region_data"]))
-        else:
-            st.error("데이터 검증이 완료되지 않았습니다. 누락 파일: " + ", ".join(report["missing_files"]))
-    else:
-        st.info("Colab Cell 231에서 만든 최종 ZIP을 업로드하면 이 실행 환경에서 데이터를 확인할 수 있습니다.")
-    if not (inventory["available"] and validate_data_directory(data_dir)["valid"]):
-        uploaded_zip = st.file_uploader("최종 여행 데이터 ZIP 업로드", type=["zip"], key="travel_data_zip")
-        if uploaded_zip and st.button("데이터 복원 및 검증", key="restore_travel_data"):
-            try:
-                temp_zip = Path("/tmp/ddeo_naja_upload.zip")
-                temp_zip.write_bytes(uploaded_zip.getvalue())
-                target_dir = Path("/tmp/ddeo_naja_travel_data")
-                extract_travel_data_archive(temp_zip, target_dir, overwrite=True)
-                report = validate_data_directory(target_dir)
-                if not report["valid"]:
-                    st.error(f"데이터 검증 실패: {report}")
-                else:
-                    st.session_state["ddeo_data_dir"] = str(target_dir)
-                    st.success(f"복원 완료: {report['core_file_count']}/{report['core_file_total']} 필수 파일, 지역 데이터 {report['region_file_count']}개")
-                    if report["missing_region_data"]:
-                        st.warning("일부 지역의 관광 데이터가 ZIP에 없습니다: " + ", ".join(report["missing_region_data"]))
-                    st.rerun()
-            except Exception as exc:
-                st.error(f"복원 실패: {type(exc).__name__}: {exc}")
+if inventory["available"] and validate_data_directory(data_dir)["valid"]:
+    st.caption("여행 데이터 자동 연결 완료")
+else:
+    st.error("여행 데이터 자동 연결에 실패했습니다. 관리자에게 문의해 주세요.")
 
 with st.container(border=True):
     c1, c2, c3 = st.columns(3)
