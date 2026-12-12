@@ -19,7 +19,9 @@ function render(event){
   if(msg.type!=="streamlit:render") return;
   renderReceived=true;
   args=msg.args||{};
-  const hasKey=typeof args.api_key==="string" && args.api_key.length>0;
+  const apiKey=typeof args.api_key==="string"?args.api_key.trim():"";
+  args.api_key=apiKey;
+  const hasKey=apiKey.length>0;
   const vertexCount=Array.isArray(args.vertices)?args.vertices.length:0;
   const ready=hasKey && vertexCount>=2;
   button.textContent=args.button_label||"선택 관광지 경로 조회";
@@ -52,7 +54,7 @@ function walking(a,b){
 }
 async function callRoute(a,b){
   const url=new URL("https://api.odsay.com/v1/api/searchPubTransPathT");
-  const params={SX:a.longitude,SY:a.latitude,EX:b.longitude,EY:b.latitude,apiKey:args.api_key};
+  const params={SX:a.longitude,SY:a.latitude,EX:b.longitude,EY:b.latitude,apiKey:String(args.api_key||"").trim()};
   Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,String(value)));
   const response=await fetch(url.toString(),{method:"GET",mode:"cors"});
   const payload=await response.json();
