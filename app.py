@@ -343,7 +343,7 @@ if "active_catalogs" in st.session_state:
                 )
                 st.caption("대중교통은 ODsay Server Key가 필요합니다. 현재 Web Key만 등록되어 있다면 대중교통 간선 조회는 인증되지 않으며, 가까운 관광지의 도보 추정 간선만 활용할 수 있습니다.")
                 if st.button("최적 방문 순서 계산", key="run_route_optimization"):
-                    server_key = get_secret("ODSAY_SERVER_KEY") or get_secret("ODSAY_API_KEY")
+                    server_key = get_secret("ODSAY_SERVER_KEY")
                     if not server_key:
                         st.error("ODsay Server Key가 Streamlit Secrets에 등록되어 있지 않습니다.")
                     else:
