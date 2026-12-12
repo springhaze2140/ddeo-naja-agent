@@ -73,3 +73,67 @@ class GraphTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+from backend.attractions import rank_attractions, filter_attractions
+from backend.restaurants import build_food_catalog, filter_food_catalog
+from backend.accommodation import calculate_room_stay_cost, filter_accommodation_catalog
+from backend.transport import build_transport_options
+
+
+class CatalogTests(unittest.TestCase):
+    def test_attraction_priority_and_filter(self):
+        catalog = rank_attractions([
+            {"id": "1", "name": "바다 해변", "category": "관광지",
+             "priority_score": 3, "is_highlight": True,
+             "is_profile_priority": True, "has_image": True,
+             "has_overview": True},
+            {"id": "2", "name": "역사 박물관", "category": "문화시설",
+             "priority_score": 1, "is_highlight": False,
+             "is_profile_priority": False, "has_image": False,
+             "has_overview": False},
+        ])
+        self.assertEqual(catalog[0]["priority_label"], "대표 추천")
+        self.assertEqual(len(filter_attractions(catalog, mood="바다")), 1)
+
+    def test_food_catalog_and_price_filter(self):
+        source = {"d1": {"food": [{
+            "id": "biz1", "name": "가게", "category": "한식",
+            "address": "강릉", "source": "등록",
+            "menus": [{"name": "순두부", "price": 10000},
+                      {"name": "맥주", "price": 5000}],
+        }]}}
+        catalog = build_food_catalog("d1", source)
+        self.assertEqual(len(catalog), 1)
+        self.assertEqual(filter_food_catalog(catalog, max_price=9000), [])
+
+    def test_accommodation_cost(self):
+        room = {
+            "contentid": "h1", "accommodation_name": "숙소",
+            "room_name": "패밀리룸", "has_price": True,
+            "base_count": 2, "max_count": 4,
+            "prices": {"offseason_weekday": 80000},
+        }
+        conditions = {
+            "departure_date": "2026-12-14",
+            "return_date": "2026-12-15",
+            "travelers": 3,
+        }
+        result = calculate_room_stay_cost(room, conditions)
+        self.assertEqual(result["room_count"], 2)
+        self.assertEqual(result["total_stay_cost"], 160000)
+
+    def test_transport_date_and_traveler_filter(self):
+        options = {"d1": {"outbound": [{
+            "type": "train", "id": "t1",
+            "departure_time": "2026-12-14T08:00:00",
+            "arrival_time": "2026-12-14T10:00:00",
+            "price": 20000, "grade": "일반",
+            "departure": "서울", "arrival": "강릉",
+        }]}}
+        result = build_transport_options(
+            options, "d1", "outbound",
+            {"departure_date": "2026-12-14", "return_date": "2026-12-15",
+             "travelers": 3, "transport_policy": {}},
+        )
+        self.assertEqual(result[0]["total_price"], 60000)
+
