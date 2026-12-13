@@ -187,3 +187,36 @@ def discover(data_dir,request,meal_count=None,policy=None):
     simidx={x["destination_id"]:x["similarity"] for x in candidates}
     feasible.sort(key=lambda x:(-simidx[x["destination_id"]],x["strategy_count"],x["adjusted_cost"]))
     return {"trip_conditions":c,"candidates":candidates,"recommendations":ranked["within_budget"],"over_budget":ranked["over_budget"],"unknown_budget":ranked["unknown_budget"],"budget_alternatives":alternatives,"feasible_alternatives":feasible,"recommendation_count":len(ranked["within_budget"])}
+
+RECOMMENDATION_EXPLANATION_PROMPT = """
+너는 대학생을 위한 국내 여행 추천 서비스의 친절한 여행 안내 Agent다.
+제공된 사용자 조건과 추천 결과만 근거로 추천 이유를 작성한다.
+Python이 결정한 순위와 비용을 바꾸지 말고, 입력에 없는 관광지·가격·운영시간·예약 가능 여부를 만들지 않는다.
+기본 추천과 비용 절감 대안을 구분한다. JSON으로 intro, recommendations, budget_alternatives를 반환한다.
+recommendations와 budget_alternatives의 각 원소는 destination_id와 100~200자 reason을 가진다.
+"""
+
+def generate_recommendation_explanation(result, model=None):
+    """Port Colab Cell 185: explain deterministic recommendations without changing rank/cost."""
+    import json
+    from openai import OpenAI
+    from .config import require_secret
+    conditions=result["trip_conditions"]
+    def evidence(item, alternative=False):
+        base={"destination_id":item["destination_id"],"city":item["city"],"summary":item.get("summary",""),"moods":item.get("moods",[])}
+        if alternative:
+            base.update({"original_cost":item.get("original_cost"),"adjusted_cost":item.get("adjusted_cost"),"strategies":[x.get("description","") for x in item.get("strategies",[])]})
+        else:
+            base.update({"total_cost":item.get("total_cost"),"remaining_budget":item.get("remaining_budget"),"highlights":item.get("profile",{}).get("highlights",[])})
+        return base
+    payload={"trip_conditions":{k:conditions.get(k) for k in ("departure_city","departure_date","return_date","travelers","total_budget","travel_preference")},"recommendations":[evidence(x) for x in result.get("recommendations",[])],"budget_alternatives":[evidence(x,True) for x in result.get("feasible_alternatives",[])]}
+    client=OpenAI(api_key=require_secret("OPENAI_API_KEY"),timeout=45,max_retries=1)
+    response=client.chat.completions.create(model=model or __import__("os").getenv("DDEONAJA_CHAT_MODEL","gpt-6.1-terra"),response_format={"type":"json_object"},messages=[{"role":"system","content":RECOMMENDATION_EXPLANATION_PROMPT},{"role":"user","content":json.dumps(payload,ensure_ascii=False)}])
+    parsed=json.loads(response.choices[0].message.content or "{}")
+    validated={"intro":str(parsed.get("intro") or "여행 조건과 예산을 바탕으로 여행지를 비교했어요."),"recommendations":[],"budget_alternatives":[]}
+    for group,source in (("recommendations",result.get("recommendations",[])),("budget_alternatives",result.get("feasible_alternatives",[]))):
+        reasons={str(x.get("destination_id")):str(x.get("reason","")) for x in parsed.get(group,[]) if isinstance(x,dict)}
+        for original in source:
+            item=dict(original); item["reason"]=reasons.get(str(original["destination_id"]),original.get("summary","제공된 지역 데이터에 근거한 추천입니다."))
+            validated[group].append(item)
+    return validated
