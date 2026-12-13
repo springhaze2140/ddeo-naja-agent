@@ -288,8 +288,8 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     }
     div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) > div:first-child {
         border:2px solid transparent !important;
-        background:linear-gradient(#FFFFFF,#FFFFFF) padding-box,linear-gradient(135deg,#F7A8CF,#C6A8F5,#9BC8F5,#9BDDBB) border-box !important;
-        box-shadow:inset 0 0 0 4px #FFFFFF !important;
+        background:linear-gradient(135deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
+        box-shadow:0 0 0 2px #FFFFFF inset !important;
     }
     .destination-name { font-size:1.45rem; font-weight:800; color:#292633; margin:0 0 .35rem; }
     .destination-summary { font-size:1rem; color:#6E6876; line-height:1.4; margin:.1rem 0 .65rem; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
@@ -419,8 +419,18 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     direct_city = st.selectbox("여행 지역", city_options, label_visibility="collapsed", key="direct_destination_choice")
     direct_item = next((x for x in registry if x.get("city")==direct_city), None)
     if direct_item and st.button("직접 선택한 여행지로 계속", key="pick_direct_destination", use_container_width=True):
-        st.session_state["selected_destination_id"] = str(direct_item["destination_id"])
+        selected_id = str(direct_item["destination_id"])
+        st.session_state["selected_destination_id"] = selected_id
         st.session_state["selected_destination_name"] = direct_city
+        st.session_state.pop("selected_destination_alternative", None)
+        for item in result.get("recommendations", []):
+            key = f"recommended_radio_{item['destination_id']}"
+            if key in st.session_state:
+                st.session_state[key] = None
+        for item in result.get("feasible_alternatives", []):
+            key = f"alternative_radio_{item['destination_id']}"
+            if key in st.session_state:
+                st.session_state[key] = None
         st.rerun()
 
     st.markdown('<div class="result-submit">', unsafe_allow_html=True)
