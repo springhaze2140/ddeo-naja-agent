@@ -207,12 +207,24 @@ if st.session_state.get("discovery_page") in ("loading", "itinerary_loading"):
     .loading-progress-fill { display:block; height:8px !important; min-height:8px !important; width:0%; padding:0 !important; border:0 !important; border-radius:999px; background:linear-gradient(90deg,#F28DBD 0%,#B49AE8 35%,#82B9EC 68%,#75CFA8 100%); animation:loadingFill 22s cubic-bezier(.18,.72,.28,1) forwards; }
     @keyframes loadingFill { 0% { width:0%; } 75% { width:82%; } 100% { width:92%; } }
     /* Loading state: hide all Streamlit element containers except the one holding the logo. */
-    .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"] {
+    /* Loading screen must be the only visible block: hide all sibling and empty Streamlit containers. */
+    .stApp:has(.loading-wrap) [data-testid="stMain"] .block-container > div:not(:has(.loading-wrap)),
+    .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"]:not(:has(.loading-wrap)),
+    .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"],
+    .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stVerticalBlock"]:empty {
         display:none !important;
+        min-height:0 !important;
+        height:0 !important;
+        margin:0 !important;
+        padding:0 !important;
+        border:0 !important;
+        background:transparent !important;
+        box-shadow:none !important;
     }
     .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"]:has(.loading-wrap) {
         display:block !important;
         width:100% !important;
+        height:auto !important;
     }
     /* Remove any empty Streamlit placeholder panel below the loading artwork. */
     .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"]:empty,
@@ -1324,14 +1336,20 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         day_count = max(1, (end_day - start_day).days + 1)
         outbound = next((x for x in cart.get("items", []) if x.get("slot") == "outbound"), None)
         inbound = next((x for x in cart.get("items", []) if x.get("slot") == "inbound"), None)
-        if outbound:
-            meta = outbound.get("metadata", {})
-            schedule.append({"일차":"1일 차","구분":"가는 교통편","일정":outbound["name"],
-                             "시간":f'{meta.get("departure_time","")} ~ {meta.get("arrival_time","")}',
-                             "예산":f'{outbound["total_price"]:,}원'})
         attractions = [x for x in cart.get("items", []) if x.get("category") == "attraction"]
         foods = [x for x in cart.get("items", []) if x.get("category") == "food"]
         stays = [x for x in cart.get("items", []) if x.get("category") == "accommodation"]
+
+        def add_schedule(day_no, order_no, row):
+            row["_day_order"] = day_no
+            row["_item_order"] = order_no
+            schedule.append(row)
+
+        if outbound:
+            meta = outbound.get("metadata", {})
+            add_schedule(1, 0, {"일차":"1일 차","구분":"가는 교통편","일정":outbound["name"],
+                               "시간":f'{meta.get("departure_time","")} ~ {meta.get("arrival_time","")}',
+                               "예산":f'{outbound["total_price"]:,}원'})
 
         optimized_route_ids = (
             [str(value) for value in route_result["result"]["route"]]
@@ -1340,41 +1358,64 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         route_places_by_id = {
             str(place["id"]): place for place in (route_result or {}).get("vertices", [])
         }
+        attractions_by_day = {}
         if optimized_route_ids:
             for idx, place_id in enumerate(optimized_route_ids):
                 place = route_places_by_id[place_id]
                 day_no = min(day_count, idx * day_count // max(1, len(optimized_route_ids)) + 1)
-                schedule.append({"일차":f"{day_no}일 차","구분":"관광지","일정":place["name"],
-                                 "시간":"최적 방문 순서","예산":"입장료 미포함"})
+                attractions_by_day.setdefault(day_no, []).append(place)
                 if idx < len(optimized_route_ids) - 1:
                     next_id = optimized_route_ids[idx + 1]
                     edge = route_result["graph"].get(place_id, {}).get(next_id, {})
                     fare = edge.get("price")
                     fare_text = f'{int(fare) * int(req["travelers"]):,}원' if fare is not None else "요금 미확인"
                     mode = "도보" if edge.get("source") == "straight_line_walking_estimate" else "대중교통"
-                    schedule.append({
+                    add_schedule(day_no, 20 + idx * 20, {
                         "일차":f"{day_no}일 차","구분":"관광지 간 이동",
                         "일정":f'{place["name"]} → {route_places_by_id[next_id]["name"]}',
-                        "시간":f'{edge.get("duration_min", 0)}분 · {mode}',
-                        "예산":fare_text,
+                        "시간":f'{edge.get("duration_min", 0)}분 · {mode}',"예산":fare_text,
                     })
         else:
             for idx, item in enumerate(attractions):
                 day_no = min(day_count, idx * day_count // max(1, len(attractions)) + 1)
-                schedule.append({"일차":f"{day_no}일 차","구분":"관광지","일정":item["name"],
-                                 "시간":"자유 일정","예산":"입장료 미포함"})
+                attractions_by_day.setdefault(day_no, []).append(item)
+
+        foods_by_day = {}
         for idx, item in enumerate(foods):
-            day_no = min(day_count, idx % day_count + 1)
-            schedule.append({"일차":f"{day_no}일 차","구분":"식사","일정":item["name"],
-                             "시간":"식사 시간은 직접 조정","예산":f'{item["total_price"]:,}원'})
-        for item in stays:
-            schedule.append({"일차":"여행 기간 중","구분":"숙박","일정":item["name"],
-                             "시간":"체크인·체크아웃 확인","예산":f'{item["total_price"]:,}원'})
+            day_no = idx % day_count + 1
+            foods_by_day.setdefault(day_no, []).append(item)
+
+        # Day-by-day ordering: attractions and meals are interleaved instead of grouped by category.
+        for day_no in range(1, day_count + 1):
+            day_attractions = attractions_by_day.get(day_no, [])
+            day_foods = foods_by_day.get(day_no, [])
+            for idx, place in enumerate(day_attractions):
+                add_schedule(day_no, 10 + idx * 20, {
+                    "일차":f"{day_no}일 차","구분":"관광지","일정":place["name"],
+                    "시간":"최적 방문 순서" if optimized_route_ids else "자유 일정","예산":"입장료 미포함",
+                })
+            for idx, item in enumerate(day_foods):
+                # Place meals between attraction entries when exact meal times are not supplied.
+                meal_order = 15 + idx * 20
+                add_schedule(day_no, meal_order, {
+                    "일차":f"{day_no}일 차","구분":"식사","일정":item["name"],
+                    "시간":"식사 시간은 직접 조정","예산":f'{item["total_price"]:,}원',
+                })
+
+        for idx, item in enumerate(stays):
+            for day_no in range(1, day_count + 1):
+                add_schedule(day_no, 90 + idx, {
+                    "일차":f"{day_no}일 차","구분":"숙박","일정":item["name"],
+                    "시간":"체크인·체크아웃 확인","예산":f'{item["total_price"]:,}원' if day_no == 1 else "숙박 포함",
+                })
         if inbound:
             meta = inbound.get("metadata", {})
-            schedule.append({"일차":f"{day_count}일 차","구분":"돌아오는 교통편","일정":inbound["name"],
-                             "시간":f'{meta.get("departure_time","")} ~ {meta.get("arrival_time","")}',
-                             "예산":f'{inbound["total_price"]:,}원'})
+            add_schedule(day_count, 100, {"일차":f"{day_count}일 차","구분":"돌아오는 교통편","일정":inbound["name"],
+                                          "시간":f'{meta.get("departure_time","")} ~ {meta.get("arrival_time","")}',
+                                          "예산":f'{inbound["total_price"]:,}원'})
+        schedule.sort(key=lambda row: (row["_day_order"], row["_item_order"]))
+        schedule = [{key: value for key, value in row.items() if not key.startswith("_")}
+                    for row in schedule]
         if schedule:
             st.dataframe(schedule, use_container_width=True, hide_index=True)
         else:
