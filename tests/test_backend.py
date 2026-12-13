@@ -136,5 +136,50 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(result[0]["total_price"], 60000)
 
 
+
+import csv
+import json
+import tempfile
+from pathlib import Path
+from backend.data_pipeline import _process_good_price_csv
+from backend.tago_collection import build_search_pairs, filter_options, find_cheapest_round_trip
+
+class DataPipelineTests(unittest.TestCase):
+    def test_uploaded_good_price_csv_schema_and_conversion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            source=root/'sample.csv'
+            with source.open('w',encoding='utf-8-sig',newline='') as f:
+                writer=csv.DictWriter(f,fieldnames=['시도','시군','업종','업소명','주소','메뉴1','가격1','메뉴2','가격2','메뉴3','가격3','메뉴4','가격4'])
+                writer.writeheader()
+                writer.writerow({'시도':'강원특별자치도','시군':'강릉시','업종':'한식','업소명':'테스트 식당','주소':'강릉시','메뉴1':'순두부','가격1':'10000'})
+                writer.writerow({'시도':'강원특별자치도','시군':'강릉시','업종':'숙박업','업소명':'테스트 숙소','주소':'강릉시','메뉴1':'2인실','가격1':'60000'})
+                writer.writerow({'시도':'서울특별시','시군':'강남구','업종':'미용업','업소명':'미용실','주소':'서울','메뉴1':'커트','가격1':'12000'})
+            counts=_process_good_price_csv(source,root)
+            self.assertEqual(counts,{'food':1,'stay':1})
+            self.assertEqual(json.loads((root/'good_price_food.json').read_text(encoding='utf-8'))[0]['menus'][0]['name'],'순두부')
+            self.assertTrue(json.loads((root/'good_price_stay.json').read_text(encoding='utf-8'))[0]['menus'][0]['price_valid'])
+
+class TagoPipelineTests(unittest.TestCase):
+    def test_station_terminal_pair_generation(self):
+        index={'서울':{'train':[{'id':'s1','name':'서울','type':'train'}],'express_bus':[{'id':'b1','name':'서울경부','type':'express_bus'}],'intercity_bus':[]},
+                '강릉시':{'train':[{'id':'g1','name':'강릉','type':'train'}],'express_bus':[{'id':'b2','name':'강릉','type':'express_bus'}],'intercity_bus':[]}}
+        pairs=build_search_pairs(index,'서울','강릉시')
+        self.assertEqual(len(pairs),2)
+        self.assertEqual({x['service'] for x in pairs},{'train','express_bus'})
+
+    def test_filter_exact_date_excludes_reference_and_departed(self):
+        options=[{'id':'actual','type':'train','price':20000,'duration_min':100,'departure_time':'2026-12-14T08:00:00','arrival_time':'2026-12-14T09:40:00','is_reference':False},
+                 {'id':'reference','type':'train','price':15000,'duration_min':100,'departure_time':'2026-12-13T08:00:00','arrival_time':'2026-12-13T09:40:00','is_reference':True}]
+        conditions={'departure_date':'2026-12-14','return_date':'2026-12-15','transport_policy':{}}
+        result=filter_options(options,conditions,'outbound',now=__import__('datetime').datetime(2026,12,13,12,0))
+        self.assertEqual([x['id'] for x in result],['actual'])
+
+    def test_cheapest_round_trip_multiplies_travelers(self):
+        out={'price':10000,'duration_min':120,'arrival_time':'2026-12-14T10:00:00'}
+        back={'price':12000,'duration_min':120,'departure_time':'2026-12-15T16:00:00'}
+        result=find_cheapest_round_trip([out],[back],3,minimum_stay_hours=4)
+        self.assertEqual(result['total_price'],66000)
+
 if __name__ == "__main__":
     unittest.main()
