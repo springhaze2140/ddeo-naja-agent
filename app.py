@@ -34,7 +34,8 @@ st.set_page_config(
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@400;500;600;700;800&display=swap');
-.stApp { background: #FFFFFF; color: #292633; font-family: 'Nunito','Jua',sans-serif; }
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: #FFF9E9 !important; color: #292633; font-family: 'Nunito','Jua',sans-serif; }
+[data-testid="stHeader"] { background: rgba(255,249,233,.92) !important; }
 .block-container { max-width: 1180px; padding-top: 2rem; }
 div[data-testid="stMetric"] {
     background: #FFFFFF; border: 1px solid #ECECF2;
