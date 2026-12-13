@@ -932,7 +932,20 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         font-size:.9rem !important;
         font-weight:400 !important;
     }
-    </style>
+        /* Budget-saving recommendations: clear white card surface. */
+    div.st-key-budget-advice-panel {
+        background:#FFFFFF !important;
+        background-color:#FFFFFF !important;
+        border:1px solid #EAE4DD !important;
+        border-radius:20px !important;
+        padding:1.25rem 1.4rem !important;
+        margin:1rem 0 1.3rem !important;
+        box-shadow:0 7px 20px rgba(55,45,25,.06) !important;
+    }
+    div.st-key-budget-advice-panel [data-testid="stVerticalBlock"] {
+        background:transparent !important;
+    }
+</style>
     """, unsafe_allow_html=True)
 
     if st.session_state.get("discovery_page") != "itinerary":
@@ -1167,7 +1180,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     }
                     st.session_state[advice_key] = advice
 
-            with st.container(border=True):
+            with st.container(key="budget-advice-panel", border=True):
                 st.markdown("#### 💡 예산 절감 대안")
                 st.write(advice["summary"])
                 for suggestion in advice.get("suggestions", []):
