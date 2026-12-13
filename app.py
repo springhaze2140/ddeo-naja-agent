@@ -84,16 +84,12 @@ div[data-testid="stVerticalBlock"]:has(.onboarding-wrap) { gap: .5rem; }
 if not st.session_state.get("onboarding_started", False):
     st.markdown("""
     <div class="onboarding-wrap">
-      <h1 class="onboarding-title">문득 삶이 낯설어질 땐<br><span class="onboarding-brand">떠나자</span></h1>
+      <h1 class="onboarding-title" style="margin-bottom:0.25rem;">문득 삶이 낯설어질 땐<br><span class="onboarding-brand">떠나자</span></h1>
+      <p class="onboarding-subtitle" style="text-align:center;margin:0;">예산에 맞춘 여행지 추천부터 실제 계획까지<br>나만의 국내 여행 준비</p>
     </div>
     """, unsafe_allow_html=True)
     _, center, _ = st.columns([1, 1.2, 1])
     with center:
-        st.markdown(
-            '<p class="onboarding-subtitle" style="text-align:center;margin:0 0 0.8rem;">'
-            '예산에 맞춘 여행지 추천부터 실제 계획까지<br>나만의 국내 여행 준비</p>',
-            unsafe_allow_html=True,
-        )
         # Render the GIF with a native HTML img tag. st.image displays only
         # the first frame of animated GIFs in Streamlit.
         st.markdown(
