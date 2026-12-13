@@ -919,23 +919,142 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
     if st.session_state.get("discovery_page") == "itinerary":
         st.divider()
         st.markdown('<h2 class="trip-title">나의 <span class="trip-rainbow">최종 일정표</span></h2>', unsafe_allow_html=True)
+
+        # 장바구니에 담은 관광지 중 좌표가 있는 장소를 골라 현지 교통 경로를 계산합니다.
+        cart_attractions = [
+            item for item in cart.get("items", [])
+            if item.get("category") == "attraction"
+        ]
+        attraction_catalog = catalogs.get("attractions", [])
+        place_by_id = {str(place.get("id")): place for place in attraction_catalog}
+        eligible_cart_places = []
+        for item in cart_attractions:
+            content_id = str(item.get("metadata", {}).get("contentid", ""))
+            place = place_by_id.get(content_id)
+            if place and place.get("latitude") is not None and place.get("longitude") is not None:
+                eligible_cart_places.append(place)
+
+        route_result = None
+        route_request_id = None
+        selected_places = []
+        if len(eligible_cart_places) >= 2:
+            st.markdown("#### 관광지 간 현지 교통비")
+            st.caption("장바구니에 담은 관광지 중 2~6곳을 선택하면 ODsay 대중교통 경로와 도보 대체 경로를 조회해 이동 순서를 최적화합니다.")
+            eligible_names = list(dict.fromkeys(place["name"] for place in eligible_cart_places))
+            default_names = eligible_names[:6]
+            selected_names = st.multiselect(
+                "경로에 포함할 관광지 (2~6곳)",
+                options=eligible_names,
+                default=default_names,
+                max_selections=6,
+                key="final_route_selected_names",
+            )
+            selected_places = [
+                place for place in eligible_cart_places
+                if place["name"] in selected_names
+            ]
+            if len(selected_places) >= 2:
+                start_name = st.selectbox(
+                    "첫 번째로 방문할 관광지",
+                    options=selected_names,
+                    key="final_route_start_name",
+                )
+                start_place = next(place for place in selected_places if place["name"] == start_name)
+                route_request_id = (
+                    "|".join(sorted(str(place["id"]) for place in selected_places))
+                    + "|" + str(start_place["id"])
+                )
+                web_key = get_secret("ODSAY_WEB_KEY")
+                if web_key:
+                    browser_result = odsay_web_route_component(
+                        api_key=web_key,
+                        vertices=[
+                            {
+                                "id": str(place["id"]),
+                                "name": place["name"],
+                                "latitude": place["latitude"],
+                                "longitude": place["longitude"],
+                            }
+                            for place in selected_places
+                        ],
+                        request_id=route_request_id,
+                        key="final_itinerary_odsay_" + str(st.session_state["active_destination_id"]),
+                    )
+                    if browser_result and browser_result.get("request_id") == route_request_id:
+                        if browser_result.get("ok"):
+                            optimized = optimize_visit_order(
+                                browser_result["graph"],
+                                [{**place, "id": str(place["id"])} for place in selected_places],
+                                str(start_place["id"]),
+                            )
+                            normalized_places = [{**place, "id": str(place["id"])} for place in selected_places]
+                            local_itinerary = build_itinerary(
+                                optimized, browser_result["graph"], normalized_places,
+                                travelers=int(req["travelers"]),
+                            ) if optimized.get("success") else None
+                            route_result = {
+                                "graph": browser_result["graph"],
+                                "errors": browser_result.get("errors", []),
+                                "result": optimized,
+                                "itinerary": local_itinerary,
+                                "vertices": normalized_places,
+                                "request_id": route_request_id,
+                            }
+                            st.session_state["final_local_route_result"] = route_result
+                            st.session_state["final_local_route_request_id"] = route_request_id
+                        else:
+                            st.error("현지 교통 경로를 조회하지 못했어요: " + browser_result.get("error", "알 수 없는 오류"))
+                else:
+                    st.warning("ODsay Web Key가 등록되어 있지 않아 관광지 간 대중교통 요금을 계산할 수 없습니다.")
+            else:
+                st.info("현지 교통비를 계산하려면 관광지를 2곳 이상 선택해 주세요.")
+        elif cart_attractions:
+            st.info("장바구니에 담긴 관광지 중 좌표 정보가 있는 장소가 2곳 이상이어야 현지 교통비를 계산할 수 있어요.")
+        else:
+            st.caption("관광지를 장바구니에 담으면 관광지 간 현지 교통비를 계산할 수 있어요.")
+
+        if route_request_id and st.session_state.get("final_local_route_request_id") == route_request_id:
+            route_result = st.session_state.get("final_local_route_result")
+
+        local_itinerary = route_result.get("itinerary") if route_result else None
+        local_fare = (
+            int(local_itinerary["total_fare"])
+            if local_itinerary and local_itinerary.get("fare_complete")
+            and local_itinerary.get("total_fare") is not None else 0
+        )
         summary = calculate_cart_budget(cart)
-        ratio = 0 if summary["budget"] <= 0 else min(max(summary["total_cost"] / summary["budget"], 0), 1)
+        final_total = int(summary["total_cost"]) + local_fare
+        final_remaining = int(summary["budget"]) - final_total
+        ratio = 0 if summary["budget"] <= 0 else min(max(final_total / summary["budget"], 0), 1)
         st.markdown(
-            f'<div class="cart-panel"><div class="cart-heading">여행 예산</div>'
+            f'<div class="cart-panel"><div class="cart-heading">최종 여행 예산</div>'
             f'<div class="rainbow-track"><div class="rainbow-fill" style="width:{ratio*100:.2f}%"></div></div>'
             f'<div class="cart-numbers"><span>총예산<br><strong>{summary["budget"]:,}원</strong></span>'
-            f'<span>남은 예산<br><strong>{summary["remaining_budget"]:,}원</strong></span></div></div>',
+            f'<span style="text-align:right">남은 예산<br><strong>{final_remaining:,}원</strong></span></div>'
+            f'<div style="margin-top:.8rem;color:#6E6876;font-weight:700">장바구니 {summary["total_cost"]:,}원'
+            f' + 현지 교통비 {local_fare:,}원</div></div>',
             unsafe_allow_html=True,
         )
+        if local_itinerary:
+            if local_itinerary.get("fare_complete"):
+                st.success(
+                    f'관광지 방문 순서 최적화 완료 · 총 이동 {local_itinerary["total_duration_min"]}분 · '
+                    f'현지 교통비 {local_fare:,}원'
+                )
+            else:
+                st.warning("일부 구간의 운임을 확인하지 못했어요. 확인된 전체 운임 합계는 최종 예산에서 제외했습니다.")
+                st.caption(f'총 이동 시간: {local_itinerary["total_duration_min"]}분')
+            with st.expander("관광지 간 이동 경로 상세 보기"):
+                st.dataframe(local_itinerary["itinerary"], use_container_width=True, hide_index=True)
+                if route_result.get("errors"):
+                    st.caption(f'조회에 실패한 구간 {len(route_result["errors"])}개는 도보 대체 여부를 확인해 주세요.')
+        elif len(selected_places) >= 2:
+            st.caption("위의 ODsay 경로 조회 버튼을 눌러 관광지 간 이동 시간과 요금을 계산해 주세요.")
+
         schedule = []
         start_day = date.fromisoformat(req["departure_date"])
         end_day = date.fromisoformat(req["return_date"])
         day_count = max(1, (end_day - start_day).days + 1)
-        category_names = {
-            "transport": "교통", "food": "식사", "accommodation": "숙박",
-            "attraction": "관광지",
-        }
         outbound = next((x for x in cart.get("items", []) if x.get("slot") == "outbound"), None)
         inbound = next((x for x in cart.get("items", []) if x.get("slot") == "inbound"), None)
         if outbound:
@@ -946,10 +1065,37 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         attractions = [x for x in cart.get("items", []) if x.get("category") == "attraction"]
         foods = [x for x in cart.get("items", []) if x.get("category") == "food"]
         stays = [x for x in cart.get("items", []) if x.get("category") == "accommodation"]
-        for idx, item in enumerate(attractions):
-            day_no = min(day_count, idx * day_count // max(1, len(attractions)) + 1)
-            schedule.append({"일차":f"{day_no}일 차","구분":"관광지","일정":item["name"],
-                             "시간":"자유 일정","예산":"입장료 미포함"})
+
+        optimized_route_ids = (
+            [str(value) for value in route_result["result"]["route"]]
+            if route_result and route_result.get("result", {}).get("success") else []
+        )
+        route_places_by_id = {
+            str(place["id"]): place for place in (route_result or {}).get("vertices", [])
+        }
+        if optimized_route_ids:
+            for idx, place_id in enumerate(optimized_route_ids):
+                place = route_places_by_id[place_id]
+                day_no = min(day_count, idx * day_count // max(1, len(optimized_route_ids)) + 1)
+                schedule.append({"일차":f"{day_no}일 차","구분":"관광지","일정":place["name"],
+                                 "시간":"최적 방문 순서","예산":"입장료 미포함"})
+                if idx < len(optimized_route_ids) - 1:
+                    next_id = optimized_route_ids[idx + 1]
+                    edge = route_result["graph"].get(place_id, {}).get(next_id, {})
+                    fare = edge.get("price")
+                    fare_text = f'{int(fare) * int(req["travelers"]):,}원' if fare is not None else "요금 미확인"
+                    mode = "도보" if edge.get("source") == "straight_line_walking_estimate" else "대중교통"
+                    schedule.append({
+                        "일차":f"{day_no}일 차","구분":"관광지 간 이동",
+                        "일정":f'{place["name"]} → {route_places_by_id[next_id]["name"]}',
+                        "시간":f'{edge.get("duration_min", 0)}분 · {mode}',
+                        "예산":fare_text,
+                    })
+        else:
+            for idx, item in enumerate(attractions):
+                day_no = min(day_count, idx * day_count // max(1, len(attractions)) + 1)
+                schedule.append({"일차":f"{day_no}일 차","구분":"관광지","일정":item["name"],
+                                 "시간":"자유 일정","예산":"입장료 미포함"})
         for idx, item in enumerate(foods):
             day_no = min(day_count, idx % day_count + 1)
             schedule.append({"일차":f"{day_no}일 차","구분":"식사","일정":item["name"],
