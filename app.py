@@ -135,10 +135,11 @@ if st.session_state.get("discovery_page") == "loading":
     .stApp:has(.loading-wrap) .block-container {
         background:#FFFFFF !important;
     }
-    .loading-wrap { min-height:76vh; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:#FFFFFF; }
+    .loading-wrap { position:relative; min-height:76vh; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:#FFFFFF; padding-bottom:3.5rem; box-sizing:border-box; }
     .loading-title { font-family:'Jua',sans-serif; font-size:2.2rem; color:#393342; margin-bottom:1.5rem; }
     .loading-rainbow { font-family:'Jua',sans-serif; background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; }
     .loading-logo { display:block; width:220px; max-width:60vw; height:auto; margin:0 auto; }
+    .loading-message { position:absolute; left:0; right:0; bottom:2.2rem; text-align:center; font-family:'Gowun Dodum',sans-serif; font-size:1.15rem; color:#77717A; }
     /* Loading state: hide all Streamlit element containers except the one holding the logo. */
     .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"] {
         display:none !important;
@@ -162,6 +163,7 @@ if st.session_state.get("discovery_page") == "loading":
     <div class="loading-wrap">
       <div class="loading-title" style="margin-bottom:0.5rem;"><span class="loading-rainbow">떠나자</span></div>
       <img class="loading-logo" src="https://raw.githubusercontent.com/springhaze2140/ddeo-naja-agent/main/%EC%9B%80%EC%A7%81%EC%9D%B4%EB%8A%94%20%EB%A1%9C%EA%B3%A0.gif" alt="떠나자 움직이는 로고">
+      <div class="loading-message">추천 여행지를 찾는 중</div>
     </div>
     """, unsafe_allow_html=True)
     try:
