@@ -553,6 +553,44 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         margin:.6rem 0 !important;
         box-shadow:0 6px 18px rgba(55,45,25,.06) !important;
     }
+    div[class*="st-key-stay-card-"] button[kind],
+    div[class*="st-key-attraction-card-"] button[kind] {
+        width:100% !important;
+        min-height:5rem !important;
+        height:auto !important;
+        text-align:left !important;
+        white-space:pre-wrap !important;
+        justify-content:flex-start !important;
+        border-radius:13px !important;
+        padding:1rem 1.1rem 1rem 3.1rem !important;
+        border:1px solid #EAE4DD !important;
+        background:#FFFFFF !important;
+        color:#292633 !important;
+        position:relative !important;
+        box-shadow:none !important;
+    }
+    div[class*="st-key-stay-select-"] button::before,
+    div[class*="st-key-attraction-select-"] button::before {
+        content:"";
+        position:absolute;
+        left:1rem;
+        top:50%;
+        transform:translateY(-50%);
+        width:1.15rem;
+        height:1.15rem;
+        border:2px solid #8B8490;
+        border-radius:50%;
+        background:#fff;
+    }
+    div[class*="st-key-stay-select-selected-"] button::before,
+    div[class*="st-key-attraction-select-selected-"] button::before {
+        border:5px solid #B49AE8;
+    }
+    div[class*="st-key-stay-select-"] button:hover,
+    div[class*="st-key-attraction-select-"] button:hover {
+        border-color:#B49AE8 !important;
+        background:#FFFCFF !important;
+    }
     div[class*="st-key-attraction-card-"] [data-testid="stRadio"] {
         display:flex !important;
         align-items:center !important;
@@ -950,32 +988,31 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             catalogs.get("accommodations", []), keyword=stay_query or None,
         )
         for stay in stays[:40]:
-            with st.container(key=f"stay-card-{stay['id']}", border=True):
-                radio_col, detail_col, action_col = st.columns(
-                    [0.65, 5, 1.15], vertical_alignment="center"
+            stay_id = str(stay["id"])
+            selected_stay = st.session_state.get("selected_stay_id") == stay_id
+            with st.container(key=f"stay-card-{stay_id}", border=True):
+                select_key = f"stay-select-selected-{stay_id}" if selected_stay else f"stay-select-{stay_id}"
+                selection_text = (
+                    f'{stay["name"]} · {stay["room_name"]}\n'
+                    f'{stay["nights"]}박 · {stay["room_count"]}개 객실 · {stay["price"]:,}원\n'
+                    f'1인 부담 약 {round(stay["total_price_per_person"]):,}원'
                 )
-                with radio_col:
-                    selected = st.radio(
-                        f'{stay["name"]} 선택',
-                        [stay["id"]],
-                        index=None,
-                        format_func=lambda _: "",
-                        key=f'stay_radio_{stay["id"]}',
-                        label_visibility="collapsed",
+                if st.button(
+                    selection_text,
+                    key=select_key,
+                    use_container_width=True,
+                    type="primary" if selected_stay else "secondary",
+                ):
+                    st.session_state["selected_stay_id"] = stay_id
+                    st.rerun()
+                if selected_stay and st.button("숙박 장바구니에 담기", key=f'add_stay_{stay_id}', use_container_width=True):
+                    add_or_update_cart_item(
+                        cart, f'{stay["name"]} - {stay["room_name"]}',
+                        "accommodation", int(stay["price"]), quantity=1,
+                        source=stay.get("price_source", "객실 가격 데이터"),
+                        is_estimate=True, metadata=stay, slot="selected_accommodation",
                     )
-                with detail_col:
-                    st.markdown(f'**{stay["name"]} · {stay["room_name"]}**')
-                    st.caption(f'{stay["nights"]}박 · {stay["room_count"]}개 객실 · {stay["price"]:,}원')
-                    st.caption(f'1인 부담 약 {round(stay["total_price_per_person"]):,}원')
-                with action_col:
-                    if selected and st.button("담기", key=f'add_stay_{stay["id"]}', use_container_width=True):
-                        add_or_update_cart_item(
-                            cart, f'{stay["name"]} - {stay["room_name"]}',
-                            "accommodation", int(stay["price"]), quantity=1,
-                            source=stay.get("price_source", "객실 가격 데이터"),
-                            is_estimate=True, metadata=stay, slot="selected_accommodation",
-                        )
-                        st.rerun()
+                    st.rerun()
 
     with tab_attractions:
         attraction_query = st.text_input("관광지 검색", key="attraction_search")
@@ -984,40 +1021,39 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             "전체", "전체", "전체", False, False,
         )
         for place in found[:40]:
-            with st.container(key=f"attraction-card-{place['id']}", border=True):
-                radio_col, image_col, detail_col, action_col = st.columns(
-                    [0.55, 1.25, 5.2, 1.0], vertical_alignment="center"
+            place_id = str(place["id"])
+            selected_place = st.session_state.get("selected_attraction_id") == place_id
+            with st.container(key=f"attraction-card-{place_id}", border=True):
+                select_key = f"attraction-select-selected-{place_id}" if selected_place else f"attraction-select-{place_id}"
+                selection_text = (
+                    f'{place["name"]}\n'
+                    f'{place.get("category", "관광지")} · {place.get("address", "")}'
                 )
-                with radio_col:
-                    selected = st.radio(
-                        f'{place["name"]} 선택',
-                        [str(place["id"])],
-                        index=None,
-                        format_func=lambda _: "",
-                        key=f'attraction_radio_{place["id"]}',
-                        label_visibility="collapsed",
-                    )
+                if st.button(
+                    selection_text,
+                    key=select_key,
+                    use_container_width=True,
+                    type="primary" if selected_place else "secondary",
+                ):
+                    st.session_state["selected_attraction_id"] = place_id
+                    st.rerun()
+
+                image_col, overview_col = st.columns([1.25, 5.2], vertical_alignment="center")
                 with image_col:
                     if place.get("image_url"):
                         st.image(place["image_url"], width=120)
-                with detail_col:
-                    st.markdown(
-                        f'<div class="attraction-card-title">{place["name"]}</div>',
-                        unsafe_allow_html=True,
-                    )
-                    st.caption(f'{place.get("category","관광지")} · {place.get("address","")}')
+                with overview_col:
                     if place.get("overview"):
                         st.write(place["overview"])
-                with action_col:
-                    if selected and st.button("담기", key=f'add_attraction_{place["id"]}', use_container_width=True):
-                        add_or_update_cart_item(
-                            cart, place["name"], "attraction", 0, quantity=1,
-                            source=place.get("source", "TourAPI"), is_estimate=True,
-                            metadata={"contentid": place["id"], "address": place.get("address"),
-                                      "image_url": place.get("image_url"), "price_status": "입장료 미확보"},
-                            slot=f'attraction_{place["id"]}',
-                        )
-                        st.rerun()
+                if selected_place and st.button("관광지 장바구니에 담기", key=f'add_attraction_{place_id}', use_container_width=True):
+                    add_or_update_cart_item(
+                        cart, place["name"], "attraction", 0, quantity=1,
+                        source=place.get("source", "TourAPI"), is_estimate=True,
+                        metadata={"contentid": place["id"], "address": place.get("address"),
+                                  "image_url": place.get("image_url"), "price_status": "입장료 미확보"},
+                        slot=f'attraction_{place_id}',
+                    )
+                    st.rerun()
 
     st.divider()
     if st.button("최종 일정표로 이동", key="open_final_itinerary_bottom", type="primary", use_container_width=True):
