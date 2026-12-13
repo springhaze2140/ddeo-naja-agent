@@ -545,6 +545,26 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         margin:.8rem 0 1rem !important;
         box-shadow:0 8px 24px rgba(55,45,25,.07) !important;
     }
+    div[class*="st-key-stay-card-"] {
+        background:#FFFFFF !important;
+        border:1px solid #EAE4DD !important;
+        border-radius:18px !important;
+        padding:.95rem 1.1rem !important;
+        margin:.55rem 0 !important;
+        box-shadow:0 6px 18px rgba(55,45,25,.06) !important;
+    }
+    div[class*="st-key-stay-card-"] [data-testid="stRadio"] {
+        display:flex !important;
+        align-items:center !important;
+        justify-content:center !important;
+        min-height:100% !important;
+    }
+    div[class*="st-key-stay-card-"] [data-testid="stRadio"] [role="radiogroup"] {
+        justify-content:center !important;
+    }
+    div[class*="st-key-stay-card-"] [data-testid="stRadio"] label[data-baseweb="radio"] {
+        padding:.4rem !important;
+    }
     div[data-testid="stRadio"] label {font-weight:600;}
     /* Each radio option is presented as a compact selectable card. */
     div[data-testid="stRadio"] [role="radiogroup"] {gap:.45rem;}
@@ -872,19 +892,25 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             catalogs.get("accommodations", []), keyword=stay_query or None,
         )
         for stay in stays[:40]:
-            with st.container(border=True):
-                left, right = st.columns([5, 1], vertical_alignment="center")
-                with left:
+            with st.container(key=f"stay-card-{stay['id']}", border=True):
+                radio_col, detail_col, action_col = st.columns(
+                    [0.65, 5, 1.15], vertical_alignment="center"
+                )
+                with radio_col:
+                    selected = st.radio(
+                        f'{stay["name"]} 선택',
+                        [stay["id"]],
+                        index=None,
+                        format_func=lambda _: "",
+                        key=f'stay_radio_{stay["id"]}',
+                        label_visibility="collapsed",
+                    )
+                with detail_col:
                     st.markdown(f'**{stay["name"]} · {stay["room_name"]}**')
                     st.caption(f'{stay["nights"]}박 · {stay["room_count"]}개 객실 · {stay["price"]:,}원')
                     st.caption(f'1인 부담 약 {round(stay["total_price_per_person"]):,}원')
-                with right:
-                    selected = st.radio(
-                        f'{stay["name"]} 선택', [stay["id"]], index=None,
-                        format_func=lambda _: "선택", key=f'stay_radio_{stay["id"]}',
-                        label_visibility="collapsed",
-                    )
-                    if selected and st.button("담기", key=f'add_stay_{stay["id"]}'):
+                with action_col:
+                    if selected and st.button("담기", key=f'add_stay_{stay["id"]}', use_container_width=True):
                         add_or_update_cart_item(
                             cart, f'{stay["name"]} - {stay["room_name"]}',
                             "accommodation", int(stay["price"]), quantity=1,
