@@ -555,6 +555,19 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         min-height:2.8rem !important;
         padding:.55rem 1.5rem !important;
     }
+    /* 교통편 선택 목록: 큰 글씨와 표 형태의 행 */
+    div[data-testid="stRadio"] label[data-baseweb="radio"] {
+        font-size:1.04rem !important;
+        line-height:1.55 !important;
+        padding:.95rem 1rem !important;
+        min-height:3.8rem !important;
+        border-radius:12px !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] * {
+        font-size:1.04rem !important;
+        line-height:1.55 !important;
+    }
+    div[data-testid="stRadio"] [role="radiogroup"] {gap:.35rem !important;}
     </style>
     """, unsafe_allow_html=True)
 
@@ -688,24 +701,45 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                 if not options:
                     st.caption("조회된 교통편이 없습니다.")
                     continue
-                selected_idx = st.radio(
-                    f"{heading} 선택",
-                    options=list(range(len(options))),
-                    format_func=lambda i, rows=options: (
-                        f'{rows[i]["departure_time"][11:16]} · {rows[i]["departure"]} → '
-                        f'{rows[i]["arrival"]} · {rows[i]["type"]} {rows[i]["grade"]} · '
-                        f'{rows[i]["total_price"]:,}원'
-                    ),
-                    key=f"selected_transport_card_{direction}",
-                    label_visibility="collapsed",
-                )
+
+                # 표 머리글과 동일한 순서로 각 운행편을 한 줄에 표시합니다.
+                header_cols = st.columns([1.0, 2.8, 1.25, 1.15])
+                for col, label in zip(header_cols, ["출발 시간", "출발 → 도착", "열차 종류", "총 가격"]):
+                    with col:
+                        st.markdown(f"**{label}**")
+
+                def transport_label(i, rows=options):
+                    row = rows[i]
+                    departure_time = str(row.get("departure_time", ""))[-8:-3]
+                    route = f'{row.get("departure", "")} → {row.get("arrival", "")}'
+                    train_type = f'{row.get("type", "")} {row.get("grade", "")}'.strip()
+                    return (
+                        f'{departure_time}　│　{route}　│　'
+                        f'{train_type}　│　{int(row.get("total_price", 0)):,}원'
+                    )
+
+                with st.container(height=570, border=False):
+                    selected_idx = st.radio(
+                        f"{heading} 선택",
+                        options=list(range(len(options))),
+                        format_func=transport_label,
+                        key=f"selected_transport_card_{direction}",
+                        label_visibility="collapsed",
+                    )
+
                 option = options[selected_idx]
-                st.markdown(
-                    f'<div class="item-card"><div class="item-title">{option["departure"]} → {option["arrival"]}</div>'
-                    f'<div class="item-detail">{option["type"]} · {option["grade"]} · '
-                    f'{option["duration_min"]}분 · 1인 {option["price"]:,}원</div></div>',
-                    unsafe_allow_html=True,
-                )
+                detail_cols = st.columns(4)
+                detail_values = [
+                    ("출발", option.get("departure_time", "")[-8:-3]),
+                    ("소요 시간", f'{option.get("duration_min", 0)}분'),
+                    ("1인 요금", f'{int(option.get("price", 0)):,}원'),
+                    ("총 요금", f'{int(option.get("total_price", 0)):,}원'),
+                ]
+                for col, (label, value) in zip(detail_cols, detail_values):
+                    with col:
+                        st.caption(label)
+                        st.markdown(f"**{value}**")
+
                 if st.button(f"{heading} 장바구니에 담기", key=f"add_transport_{direction}"):
                     add_or_update_cart_item(
                         cart, f'{option["departure"]} → {option["arrival"]} ({option["type"]}, {option["grade"]})',
