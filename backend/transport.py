@@ -268,6 +268,6 @@ def search_round_trip_transport(city_transport_index: dict, origin_city: str,
         "origin_city": origin_city,
         "destination_city": destination_city,
         "travelers": int(travelers),
-        "api_route_calls": sum(1 for x in result.get("errors", [])) + sum(1 for d in ("outbound", "inbound") for x in result[d] if not x.get("is_reference")),
+        "api_route_calls": result.get("stats", {}).get("api_calls", 0),
     })
     return result
