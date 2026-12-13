@@ -73,7 +73,7 @@ div.stButton > button[kind="primary"]:hover {
     line-height:1.2 !important;
     font-weight:400 !important;
 }
-.onboarding-subtitle { font-family:'Nunito','Jua',sans-serif; font-size:clamp(1rem,2vw,1.22rem); line-height:1.8; color:#777181; font-weight:600; }
+.onboarding-subtitle { font-family:'Gowun Dodum','Nunito',sans-serif; font-size:clamp(1rem,2vw,1.22rem); line-height:1.8; color:#777181; font-weight:600; }
 .block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] { min-height:4.8rem; letter-spacing:.04em; }
 .block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] p,
 .block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] span { font-family:'Jua',sans-serif !important; font-size:2.1rem !important; line-height:1.15 !important; font-weight:400 !important; }
