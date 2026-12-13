@@ -1155,7 +1155,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         st.stop()
 
     tab_transport, tab_food, tab_stays, tab_attractions = st.tabs(
-        ["왕복 교통편", "메뉴", "숙박", "관광지"]
+        ["왕복 교통편", "식당/카페", "숙박", "관광지"]
     )
 
     with tab_transport:
