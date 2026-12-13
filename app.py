@@ -550,6 +550,11 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         background:linear-gradient(100deg,rgba(247,168,207,.13),rgba(198,168,245,.13),rgba(155,200,245,.13),rgba(155,221,187,.13)) !important;
     }
     div[data-testid="stTabs"] button {font-weight:800;}
+    div.st-key-search_round_trip_transport button {
+        border-radius:10px !important;
+        min-height:2.8rem !important;
+        padding:.55rem 1.5rem !important;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -592,10 +597,6 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.rerun()
     else:
         st.caption("교통편, 메뉴, 숙박, 관광지를 선택해 나만의 여행을 채워보세요.")
-
-    if st.button("최종 일정표 보기", key="open_final_itinerary", use_container_width=True):
-        st.session_state["discovery_page"] = "itinerary"
-        st.rerun()
 
     if st.session_state.get("discovery_page") == "itinerary":
         st.divider()
@@ -834,5 +835,3 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         st.session_state["discovery_page"] = "itinerary"
         st.rerun()
 
-st.divider()
-st.markdown('<p class="caption-soft">떠나자 · 문득 삶이 낯설어질 땐, 떠나자.</p>', unsafe_allow_html=True)
