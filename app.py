@@ -141,7 +141,7 @@ div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button {
     border-radius:18px !important;
     background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
     color:#292633 !important;
-    font-family:'Nunito',sans-serif !important;
+    font-family:'Jua','Nunito',sans-serif !important;
     font-size:1.8rem !important;
     font-weight:400 !important;
     box-shadow:0 9px 24px rgba(160,125,185,.28) !important;
@@ -152,7 +152,7 @@ div[data-testid="stFormSubmitButton"] button div,
 div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button p,
 div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button span {
     color:#292633 !important;
-    font-family:'Nunito',sans-serif !important;
+    font-family:'Jua','Nunito',sans-serif !important;
     font-size:1.8rem !important;
     line-height:1.2 !important;
     font-weight:400 !important;
