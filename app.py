@@ -268,28 +268,44 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     <style>
     .result-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.1rem,4.5vw,3.2rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:.2rem 0 .5rem; }
     .result-rainbow { background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; font-family:'Jua',sans-serif; }
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stRadio"]) {
-        background:#FFFFFF !important; background-color:#FFFFFF !important;
-        border:1px solid #F0E8D9 !important; border-radius:22px !important;
-        padding:1.15rem 1.25rem !important; margin:.65rem 0 !important;
+    /* The bordered Streamlit container itself is the white card. */
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background:#FFFFFF !important;
+        background-color:#FFFFFF !important;
+        border:1px solid #F0E8D9 !important;
+        border-radius:22px !important;
+        padding:1.1rem 1.25rem !important;
+        margin:.7rem 0 !important;
         box-shadow:0 7px 22px rgba(70,55,25,.10) !important;
+        overflow:visible !important;
     }
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stRadio"]) > div,
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stRadio"]) [data-testid="stHorizontalBlock"] { background:transparent !important; }
-    div[data-testid="stRadio"] { height:100%; display:flex; align-items:center; justify-content:center; }
+    div[data-testid="stVerticalBlockBorderWrapper"] > div,
+    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stHorizontalBlock"],
+    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"] {
+        background:transparent !important;
+    }
+    /* BaseWeb radio: the input precedes the visible circle, so target first-of-type, not first-child. */
+    div[data-testid="stRadio"] { min-height:100%; display:flex !important; align-items:center !important; justify-content:center !important; }
     div[data-testid="stRadio"] > label { display:none !important; }
-    div[data-testid="stRadio"] [role="radiogroup"] { justify-content:center; }
-    div[data-testid="stRadio"] label[data-baseweb="radio"] { padding:.25rem !important; }
-    div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child {
+    div[data-testid="stRadio"] [role="radiogroup"] { display:flex !important; align-items:center !important; justify-content:center !important; }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] { padding:.4rem !important; cursor:pointer !important; }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type {
         width:1.35rem !important; height:1.35rem !important;
         min-width:1.35rem !important; min-height:1.35rem !important;
-        border-radius:50% !important; border:2px solid #D8D2DE !important;
+        border:2px solid #D8D2DE !important; border-radius:50% !important;
         background:#FFFFFF !important; box-shadow:none !important;
     }
-    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) > div:first-child {
-        border:2px solid transparent !important;
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type > div {
+        width:100% !important; height:100% !important; border-radius:50% !important;
+        background:transparent !important; box-shadow:none !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) > div:first-of-type {
+        border:2px solid #FFFFFF !important;
         background:linear-gradient(135deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
-        box-shadow:0 0 0 2px #FFFFFF inset !important;
+        box-shadow:0 0 0 1px #C6A8F5 !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) > div:first-of-type > div {
+        background:linear-gradient(135deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
     }
     .destination-name { font-size:1.45rem; font-weight:800; color:#292633; margin:0 0 .35rem; }
     .destination-summary { font-size:1rem; color:#6E6876; line-height:1.4; margin:.1rem 0 .65rem; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
@@ -297,18 +313,18 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     .alternative-title { font-size:1.55rem; font-weight:800; color:#292633; margin:2rem 0 .8rem; }
     .small-cost { font-size:1.05rem; font-weight:700; color:#5E5867; }
     div[data-testid="stExpander"] { background:#FFFFFF; border:1px solid #F0E8D9; border-radius:14px; }
+    div.st-key-continue_from_destination_results button,
+    div.st-key-continue_from_destination_results button * {
+        font-family:'Jua',sans-serif !important;
+        font-size:1.8rem !important;
+        font-weight:400 !important;
+    }
     div.st-key-continue_from_destination_results button {
         width:100% !important; min-height:4.8rem !important; border:0 !important;
         border-radius:18px !important;
         background:linear-gradient(100deg,#F7A8CF,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB) !important;
-        color:#292633 !important; font-family:'Jua',sans-serif !important;
-        font-size:1.8rem !important; font-weight:400 !important;
+        color:#292633 !important;
         box-shadow:0 9px 24px rgba(160,125,185,.25) !important;
-    }
-    div.st-key-continue_from_destination_results button p,
-    div.st-key-continue_from_destination_results button span {
-        font-family:'Jua',sans-serif !important; font-size:1.8rem !important;
-        font-weight:400 !important; color:#292633 !important;
     }
     </style>
     <h1 class="result-title">추천 여행지로 <span class="result-rainbow">떠나자</span></h1>
