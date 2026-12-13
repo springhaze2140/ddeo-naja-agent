@@ -793,7 +793,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     )
 
                 # 7개 행과 제목이 보이는 높이로 제한하고, 나머지는 내부 스크롤합니다.
-                with st.container(height=390, border=False):
+                with st.container(height=365, border=False):
                     radio_col, table_col = st.columns([0.48, 9.52], gap="small")
                     with radio_col:
                         with st.container(key=f"transport-radio-{direction}"):
