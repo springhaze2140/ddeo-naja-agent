@@ -124,38 +124,73 @@ with st.container(border=True):
     )
 
     custom_preference = st.text_area("어떤 여행을 꿈꾸나요?", placeholder="예: 혼자 조용히 바다를 보며 걷고 싶어요")
-    preference = ", ".join(interests) + " " + custom_preference
-    discovery_signature = (origin_city, start_date.isoformat(), end_date.isoformat(), int(travelers), int(budget), preference)
+    days = max(1, (end_date - start_date).days + 1)
+    default_meals = 2 if days == 1 else days * 3 - 2
+    meal_count = st.number_input("여행 중 식사 횟수", min_value=0, max_value=days * 3, value=min(default_meals, days * 3), step=1)
+    discovery_signature = (origin_city, start_date.isoformat(), end_date.isoformat(), int(travelers), int(budget), tuple(interests), custom_preference, int(meal_count))
     if st.button("내 예산과 감성에 맞는 도시 추천", type="primary"):
-        st.session_state.pop("discovery_results", None)
+        st.session_state.pop("discovery_result", None)
         try:
-            with st.spinner("도시 프로필과 예상 여행비를 비교하고 있어요..."):
-                recommendations = discover(data_dir, preference.strip() or "국내 여행", int(budget), {"departure_date": start_date.isoformat(), "return_date": end_date.isoformat(), "travelers": int(travelers)}, origin_city)
-            st.session_state["discovery_results"] = recommendations
+            request = {
+                "departure_city": origin_city,
+                "departure_date": start_date.isoformat(),
+                "return_date": end_date.isoformat(),
+                "travelers": int(travelers),
+                "total_budget": int(budget),
+                "selected_moods": interests,
+                "custom_preference": custom_preference,
+            }
+            with st.spinner("도시 프로필 임베딩과 예상 여행비를 비교하고 있어요..."):
+                result = discover(data_dir, request, meal_count=int(meal_count))
+            st.session_state["discovery_result"] = result
             st.session_state["discovery_signature"] = discovery_signature
         except Exception as exc:
             st.error(f"도시 추천 실패: {type(exc).__name__}: {exc}")
-    if st.session_state.get("discovery_signature") == discovery_signature:
-        st.caption("등록 메뉴·비성수기 객실 요금 및 과거 TAGO 운임 기반 참고 추정입니다. 입장료와 현지 이동비는 제외되며 실제 예약 가능 여부는 확인하지 않습니다.")
-        for candidate in st.session_state.get("discovery_results", []):
-            with st.container(border=True):
-                st.markdown("**" + candidate["city"] + "**")
-                st.write(candidate["profile"].get("summary", ""))
-                st.caption("감성: " + ", ".join(candidate["profile"].get("moods", [])))
-                st.caption("코사인 유사도: {:.3f}".format(candidate["similarity"]))
-                for label, field in [("식비","food"),("숙박비","stay"),("왕복 교통비","transport")]:
-                    value = candidate[field]
-                    st.write(label + ": " + (f"{value:,}원" if value is not None else "미확보"))
-                total = candidate["total"]
-                if total is None:
-                    st.warning("일부 비용 미확보 · 예산 적합 여부 확인 필요")
-                elif total <= budget:
-                    st.success(f"참고 예상 비용 {total:,}원 · 예산 범위 내 추정")
-                else:
-                    st.warning(f"참고 예상 비용 {total:,}원 · 예산 {total-budget:,}원 초과")
-                if st.button(candidate["city"] + " 선택", key="discover_pick_" + candidate["id"]):
-                    st.session_state["destination_choice"] = candidate["city"]
-    elif st.session_state.get("discovery_results"):
+
+    result = st.session_state.get("discovery_result")
+    if result and st.session_state.get("discovery_signature") == discovery_signature:
+        st.caption("Colab에서 생성한 Destination Profile 및 Embedding을 재사용합니다. 식비·숙박비·활동비·현지 교통비·예비비를 추정하며, 왕복 운임은 요청 날짜와 일치하는 TAGO 캐시가 있을 때만 반영합니다.")
+        st.subheader("예산 범위 내 추천")
+        if result["recommendations"]:
+            for candidate in result["recommendations"]:
+                with st.container(border=True):
+                    st.markdown("### " + candidate["city"])
+                    st.write(candidate["summary"])
+                    st.caption("여행 감성: " + ", ".join(candidate["moods"]) + " · 코사인 유사도 {:.3f}".format(candidate["similarity"]))
+                    cost = candidate["cost_details"]
+                    cols = st.columns(4)
+                    cols[0].metric("예상 총비용", f"{candidate['total_cost']:,}원")
+                    cols[1].metric("남은 예산", f"{candidate['remaining_budget']:,}원")
+                    cols[2].metric("식비", f"{cost['food_cost']:,}원")
+                    cols[3].metric("숙박비", f"{cost['stay_cost']:,}원")
+                    st.caption("왕복 교통비: " + (f"{cost['transport_cost']:,}원" if cost["transport_cost"] is not None else "요청 날짜 캐시 미확보"))
+                    st.caption("활동비 {0:,}원 · 현지 교통비 {1:,}원 · 예비비 {2:,}원".format(cost["activity_cost"], cost["local_transport_cost"], cost["reserve"]))
+                    if st.button(candidate["city"] + " 선택", key="discover_pick_" + candidate["destination_id"]):
+                        st.session_state["destination_choice"] = candidate["city"]
+                        st.success(candidate["city"] + "을(를) 여행지로 선택했어요.")
+        else:
+            st.info("현재 데이터에서 왕복 운임까지 확인되어 예산을 충족하는 도시는 없습니다. 아래 예산 초과·비용 미확보 도시도 확인해 주세요.")
+
+        if result["feasible_alternatives"]:
+            st.subheader("비용 조정으로 예산을 맞출 수 있는 도시")
+            for option in result["feasible_alternatives"]:
+                with st.container(border=True):
+                    st.markdown("**" + option["city"] + "**")
+                    st.write("예상 비용: {:,}원 → {:,}원 (약 {:,}원 절감)".format(option["original_cost"], option["adjusted_cost"], option["total_saving"]))
+                    st.write(" · ".join(x["description"] for x in option["strategies"]))
+                    st.caption("절감안은 계획 가정이며 실제 숙박·식사 선택을 변경해야 반영됩니다.")
+
+        if result["over_budget"]:
+            with st.expander("예산을 초과하는 도시"):
+                for candidate in result["over_budget"]:
+                    st.write("{} · 예상 {:,}원 · 예산 초과 {:,}원 · 유사도 {:.3f}".format(candidate["city"], candidate["total_cost"], candidate["budget_gap"], candidate["similarity"]))
+
+        if result["unknown_budget"]:
+            with st.expander("비용 정보가 부족한 도시"):
+                for candidate in result["unknown_budget"]:
+                    st.write("{} · 유사도 {:.3f} · {}".format(candidate["city"], candidate["similarity"], candidate["cost_details"]["transport_details"]["source"]))
+
+    elif st.session_state.get("discovery_result"):
         st.info("여행 조건이 바뀌었어요. 도시 추천을 다시 실행해 주세요.")
     city_options = [r["city"] for r in load_destination_registry(data_dir)] if (data_dir / "destination_registry.json").exists() else ["강릉시"]
     destination_label = st.selectbox("여행할 도시 선택 (직접 선택도 가능)", city_options, key="destination_choice")
