@@ -614,57 +614,55 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         min-height:2.8rem !important;
         padding:.55rem 1.5rem !important;
     }
-    /* 교통편 표: 라디오 영역과 데이터 표를 분리해 열 정렬을 고정 */
-    [class*="st-key-transport-radio-"] [data-testid="stRadio"] label[data-baseweb="radio"] {
-        height:44px !important;
-        min-height:44px !important;
-        box-sizing:border-box !important;
-        margin:0 !important;
-        padding:0 !important;
-        display:flex !important;
-        align-items:center !important;
-        justify-content:center !important;
-        background:transparent !important;
-        border:0 !important;
-        box-shadow:none !important;
-    }
+    /* 교통편: 라디오 버튼과 한 줄 데이터가 같은 행 안에서 정렬됩니다. */
     [class*="st-key-transport-radio-"] [data-testid="stRadio"] [role="radiogroup"] {
         display:flex !important;
         flex-direction:column !important;
         gap:0 !important;
+        width:100% !important;
+    }
+    [class*="st-key-transport-radio-"] [data-testid="stRadio"] label[data-baseweb="radio"] {
+        display:flex !important;
+        align-items:center !important;
+        width:100% !important;
+        min-height:42px !important;
+        height:42px !important;
+        box-sizing:border-box !important;
+        padding:0 .55rem !important;
+        margin:0 !important;
+        border:0 !important;
+        border-bottom:1px solid #EAE4DC !important;
+        border-radius:0 !important;
+        background:transparent !important;
+        box-shadow:none !important;
+        gap:.8rem !important;
     }
     [class*="st-key-transport-radio-"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:last-child {
-        display:none !important;
+        display:block !important;
+        flex:1 1 auto !important;
+        min-width:0 !important;
+        overflow:hidden !important;
+        white-space:pre !important;
+        text-overflow:clip !important;
+        font-family:ui-monospace,Consolas,monospace !important;
+        font-size:.88rem !important;
+        line-height:1.2 !important;
+        letter-spacing:-.04em !important;
     }
-    .transport-grid {
-        display:grid;
-        grid-template-columns:12% 38% 25% 25%;
-        width:100%;
-        font-family:'Nunito','Jua',sans-serif;
+    .transport-table-header {
+        height:42px;
+        display:flex;
+        align-items:center;
+        padding-left:2.8rem;
+        border-bottom:1px solid #DCD4CA;
         color:#292633;
-    }
-    .transport-grid-header {
-        height:44px;
-        display:flex;
-        align-items:center;
-        font-size:1rem;
+        font-family:ui-monospace,Consolas,monospace;
+        font-size:.88rem;
         font-weight:800;
-        border-bottom:1px solid #E8E1D8;
-        box-sizing:border-box;
-    }
-    .transport-grid-row {
-        min-height:44px;
-        display:flex;
-        align-items:center;
-        font-size:.98rem;
-        line-height:1.25;
-        border-bottom:1px solid #EEE9E2;
-        box-sizing:border-box;
+        letter-spacing:-.04em;
+        white-space:pre;
         overflow:hidden;
-        white-space:nowrap;
-        text-overflow:ellipsis;
     }
-    .transport-grid-row:last-child {border-bottom:0;}
     </style>
     """, unsafe_allow_html=True)
 
@@ -799,45 +797,56 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.caption("조회된 교통편이 없습니다.")
                     continue
 
-                # 라디오 버튼을 독립된 첫 번째 열에 두고, 데이터는 CSS Grid 표로 정렬합니다.
-                import html
+                # 라디오 버튼과 운행 정보를 같은 한 줄에 배치해 헤더와 행을 일치시킵니다.
+                import unicodedata
 
-                def safe_cell(value):
-                    return html.escape(str(value if value is not None else ""))
+                def display_width(value):
+                    return sum(
+                        2 if unicodedata.east_asian_width(ch) in ("F", "W", "A") else 1
+                        for ch in str(value)
+                    )
 
-                grid_parts = [
-                    '<div class="transport-grid transport-grid-header">'
-                    '<div>출발 시간</div><div>출발지 → 도착지</div>'
-                    '<div>열차 종류</div><div>총 가격</div></div>'
-                ]
-                for row in options:
+                def fit_cell(value, width):
+                    value = str(value)
+                    while value and display_width(value) > width:
+                        value = value[:-1]
+                    return value + " " * max(0, width - display_width(value))
+
+                widths = (8, 22, 15, 12)
+
+                def format_transport_row(row):
                     departure_time = str(row.get("departure_time", ""))[-8:-3]
                     route = f'{row.get("departure", "")} → {row.get("arrival", "")}'
                     train_type = f'{row.get("type", "")} {row.get("grade", "")}'.strip()
                     total_price = f'{int(row.get("total_price", 0)):,}원'
-                    grid_parts.append(
-                        '<div class="transport-grid transport-grid-row">'
-                        f'<div>{safe_cell(departure_time)}</div>'
-                        f'<div>{safe_cell(route)}</div>'
-                        f'<div>{safe_cell(train_type)}</div>'
-                        f'<div>{safe_cell(total_price)}</div></div>'
+                    return (
+                        fit_cell(departure_time, widths[0]) + " │ " +
+                        fit_cell(route, widths[1]) + " │ " +
+                        fit_cell(train_type, widths[2]) + " │ " +
+                        fit_cell(total_price, widths[3])
                     )
 
-                # 7개 행과 제목이 보이는 높이로 제한하고, 나머지는 내부 스크롤합니다.
+                header = (
+                    fit_cell("출발 시간", widths[0]) + " │ " +
+                    fit_cell("출발지 → 도착지", widths[1]) + " │ " +
+                    fit_cell("열차 종류", widths[2]) + " │ " +
+                    fit_cell("총 가격", widths[3])
+                )
+                st.markdown(
+                    f'<div class="transport-table-header">{header}</div>',
+                    unsafe_allow_html=True,
+                )
+
+                # 라디오 옵션 하나가 표의 한 행입니다. 전체 폭을 사용해 줄바꿈을 방지합니다.
                 with st.container(height=365, border=False):
-                    radio_col, table_col = st.columns([0.48, 9.52], gap="small")
-                    with radio_col:
-                        with st.container(key=f"transport-radio-{direction}"):
-                            st.markdown('<div style="height:44px"></div>', unsafe_allow_html=True)
-                            selected_idx = st.radio(
-                                f"{heading} 선택",
-                                options=list(range(len(options))),
-                                format_func=lambda _: "",
-                                key=f"selected_transport_card_{direction}",
-                                label_visibility="collapsed",
-                            )
-                    with table_col:
-                        st.markdown("".join(grid_parts), unsafe_allow_html=True)
+                    with st.container(key=f"transport-radio-{direction}"):
+                        selected_idx = st.radio(
+                            f"{heading} 선택",
+                            options=list(range(len(options))),
+                            format_func=lambda i, rows=options: format_transport_row(rows[i]),
+                            key=f"selected_transport_card_{direction}",
+                            label_visibility="collapsed",
+                        )
 
                 option = options[selected_idx]
                 detail_cols = st.columns(4)
