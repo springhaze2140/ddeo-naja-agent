@@ -99,152 +99,169 @@ else:
 data_dir = Path(st.session_state.get("ddeo_data_dir", default_data_dir))
 inventory = data_inventory(data_dir)
 
-# STEP 1 · 여행 조건 입력
-st.markdown("""
-<style>
-.setup-page { max-width: 900px; margin: 0 auto; padding: 1.4rem .4rem 2.5rem; }
-/* Streamlit form is a separate DOM block, not nested inside the decorative setup-page HTML. */
-div[data-testid="stForm"] {
-    background: #FFFFFF !important;
-    background-color: #FFFFFF !important;
-    border: 1px solid #EFE8D8 !important;
-    border-radius: 26px !important;
-    padding: 2rem 2.1rem !important;
-    box-shadow: 0 12px 32px rgba(70, 55, 25, 0.12) !important;
-    overflow: visible !important;
-}
-div[data-testid="stForm"] > form {
-    background: #FFFFFF !important;
-    background-color: #FFFFFF !important;
-}
-.setup-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.2rem,4.6vw,3.35rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:0 0 .55rem; }
-.setup-rainbow { background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
-.setup-description { text-align:center; color:#777181; font-size:1.05rem; font-weight:600; margin:0 0 0; }
-.setup-section-title { font-family:'Nunito',sans-serif; font-size:1.35rem; font-weight:800; color:#292633; margin:1.55rem 0 .8rem; }
-.budget-label { font-family:'Nunito',sans-serif; font-size:1.55rem; font-weight:800; margin:0 0 .6rem; }
-.mood-help { color:#777181; font-size:.92rem; margin:-.35rem 0 1rem; }
-div[data-testid="stCheckbox"] { border:1.5px solid #292633; border-radius:16px; padding:.62rem .75rem; min-height:3.35rem; background:#fff; }
-div[data-testid="stCheckbox"] label { font-weight:700; }
-div[data-testid="stCheckbox"] [data-testid="stCheckbox"] { border:0; }
-/* Explicit Streamlit form-submit selectors: target the button wrapper and its text nodes. */
-div[data-testid="stFormSubmitButton"],
-div[data-testid="stFormSubmitButton"] > button,
-div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] {
-    width:100% !important;
-}
-div[data-testid="stFormSubmitButton"] button,
-div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button {
-    width:100% !important;
-    min-height:5rem !important;
-    padding:1rem 1.4rem !important;
-    border:0 !important;
-    border-radius:18px !important;
-    background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
-    color:#292633 !important;
-    font-family:'Jua','Nunito',sans-serif !important;
-    font-size:1.8rem !important;
-    font-weight:400 !important;
-    box-shadow:0 9px 24px rgba(160,125,185,.28) !important;
-}
-div[data-testid="stFormSubmitButton"] button p,
-div[data-testid="stFormSubmitButton"] button span,
-div[data-testid="stFormSubmitButton"] button div,
-div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button p,
-div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button span {
-    color:#292633 !important;
-    font-family:'Jua','Nunito',sans-serif !important;
-    font-size:1.8rem !important;
-    line-height:1.2 !important;
-    font-weight:400 !important;
-}
-div[data-testid="stFormSubmitButton"] button:hover {
-    border:0 !important;
-    filter:saturate(1.12) !important;
-    transform:translateY(-1px);
-}
-</style>
-<div class="setup-page">
-  <h1 class="setup-title">어디로든 <span class="setup-rainbow">떠나자</span></h1>
-  <p class="setup-description">예산과 감성에 맞는 여행지를 AI가 자동으로 추천해드립니다.</p>
-</div>
-""", unsafe_allow_html=True)
+# A separate loading screen runs before the results page.
+if st.session_state.get("discovery_page") == "loading":
+    st.markdown("""
+    <style>
+    .loading-wrap { min-height:70vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+    .loading-title { font-family:'Jua',sans-serif; font-size:2.2rem; color:#393342; margin-bottom:1.5rem; }
+    .loading-rainbow { font-family:'Jua',sans-serif; background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .loading-dots { font-size:2.8rem; letter-spacing:.45rem; animation:loadingPulse 1.2s ease-in-out infinite; }
+    @keyframes loadingPulse { 0%,100% { opacity:.35; transform:translateY(0); } 50% { opacity:1; transform:translateY(-5px); } }
+    </style>
+    <div class="loading-wrap"><div class="loading-title"><span class="loading-rainbow">떠나자</span></div><div class="loading-dots">🌈 ✦ 🌈</div></div>
+    """, unsafe_allow_html=True)
+    try:
+        with st.spinner("여행지를 찾고 있어요"):
+            result = discover(data_dir, st.session_state["discovery_request"], meal_count=st.session_state["trip_request"]["meal_count"])
+            st.session_state["discovery_result"] = result
+            try:
+                st.session_state["discovery_explanation"] = generate_recommendation_explanation(result)
+            except Exception:
+                st.session_state["discovery_explanation"] = None
+        st.session_state["discovery_page"] = "results"
+        st.rerun()
+    except Exception as exc:
+        st.session_state["discovery_page"] = "form"
+        st.error(f"여행지를 추천하지 못했어요: {type(exc).__name__}: {exc}")
 
-with st.container():
-    st.markdown('<div class="setup-page">', unsafe_allow_html=True)
-    with st.form("destination_discovery_form"):
-        st.markdown('<div class="budget-label"><span class="setup-rainbow">얼마의 예산으로</span> 떠나볼까요?</div>', unsafe_allow_html=True)
-        budget = st.number_input("총 예산 (원)", min_value=10000, max_value=100000000, value=300000, step=10000, format="%d", label_visibility="collapsed")
-        st.markdown('<div class="setup-section-title">어떤 여행을 좋아하나요?</div><p class="mood-help">마음이 끌리는 여행 감성을 골라주세요. 여러 개 선택할 수 있어요.</p>', unsafe_allow_html=True)
-        mood_options = ["바다", "자연·힐링", "역사·문화", "맛집 탐방", "사진·감성", "체험·액티비티", "도시 여행", "조용한 휴식"]
-        mood_cols = st.columns(4)
-        selected_moods = []
-        for idx, mood in enumerate(mood_options):
-            with mood_cols[idx % 4]:
-                if st.checkbox(mood, value=mood in ["자연·힐링", "맛집 탐방"], key=f"mood_choice_{idx}"):
-                    selected_moods.append(mood)
-        st.markdown('<div class="setup-section-title">나만의 여행 감성</div>', unsafe_allow_html=True)
-        custom_preference = st.text_area("나만의 여행 감성", placeholder="예: 혼자 조용히 바다를 보며 걷고 싶어요", height=105, label_visibility="collapsed")
-        st.markdown('<div class="setup-section-title">여행 기본 정보</div>', unsafe_allow_html=True)
-        small1, small2 = st.columns(2)
-        with small1:
-            travelers = st.number_input("여행 인원", min_value=1, max_value=12, value=2, step=1)
-        with small2:
-            if inventory.get("available") and (data_dir / "city_transport_index.json").exists():
-                departure_cities = sorted(load_json(data_dir / "city_transport_index.json").keys())
-            else:
-                departure_cities = ["서울"]
-            origin_city = st.selectbox("출발 도시", departure_cities, index=departure_cities.index("서울") if "서울" in departure_cities else 0)
-        date1, date2 = st.columns(2)
-        with date1:
-            start_date = st.date_input("출발일", value=date.today())
-        with date2:
-            end_date = st.date_input("귀가일", value=date.today() + timedelta(days=1))
-        trip_days = max(1, (end_date - start_date).days + 1)
-        default_meals = 2 if trip_days == 1 else trip_days * 3 - 2
-        meal_count = st.number_input("여행 중 식사 횟수", min_value=0, max_value=trip_days * 3, value=min(default_meals, trip_days * 3), step=1)
-        st.markdown('<div class="setup-submit">', unsafe_allow_html=True)
-        submitted = st.form_submit_button("내 예산과 감성에 맞는 여행지 추천", use_container_width=True)
+if st.session_state.get("discovery_page") != "results":
+    # STEP 1 · 여행 조건 입력
+    st.markdown("""
+    <style>
+    .setup-page { max-width: 900px; margin: 0 auto; padding: 1.4rem .4rem 2.5rem; }
+    /* Streamlit form is a separate DOM block, not nested inside the decorative setup-page HTML. */
+    div[data-testid="stForm"] {
+        background: #FFFFFF !important;
+        background-color: #FFFFFF !important;
+        border: 1px solid #EFE8D8 !important;
+        border-radius: 26px !important;
+        padding: 2rem 2.1rem !important;
+        box-shadow: 0 12px 32px rgba(70, 55, 25, 0.12) !important;
+        overflow: visible !important;
+    }
+    div[data-testid="stForm"] > form {
+        background: #FFFFFF !important;
+        background-color: #FFFFFF !important;
+    }
+    .setup-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.2rem,4.6vw,3.35rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:0 0 .55rem; }
+    .setup-rainbow { background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .setup-description { text-align:center; color:#777181; font-size:1.05rem; font-weight:600; margin:0 0 0; }
+    .setup-section-title { font-family:'Nunito',sans-serif; font-size:1.35rem; font-weight:800; color:#292633; margin:1.55rem 0 .8rem; }
+    .budget-label { font-family:'Nunito',sans-serif; font-size:1.55rem; font-weight:800; margin:0 0 .6rem; }
+    .mood-help { color:#777181; font-size:.92rem; margin:-.35rem 0 1rem; }
+    div[data-testid="stCheckbox"] { border:1.5px solid #292633; border-radius:16px; padding:.62rem .75rem; min-height:3.35rem; background:#fff; }
+    div[data-testid="stCheckbox"] label { font-weight:700; }
+    div[data-testid="stCheckbox"] [data-testid="stCheckbox"] { border:0; }
+    /* Explicit Streamlit form-submit selectors: target the button wrapper and its text nodes. */
+    div[data-testid="stFormSubmitButton"],
+    div[data-testid="stFormSubmitButton"] > button,
+    div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] {
+        width:100% !important;
+    }
+    div[data-testid="stFormSubmitButton"] button,
+    div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button {
+        width:100% !important;
+        min-height:5rem !important;
+        padding:1rem 1.4rem !important;
+        border:0 !important;
+        border-radius:18px !important;
+        background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
+        color:#292633 !important;
+        font-family:'Jua','Nunito',sans-serif !important;
+        font-size:1.8rem !important;
+        font-weight:400 !important;
+        box-shadow:0 9px 24px rgba(160,125,185,.28) !important;
+    }
+    div[data-testid="stFormSubmitButton"] button p,
+    div[data-testid="stFormSubmitButton"] button span,
+    div[data-testid="stFormSubmitButton"] button div,
+    div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button p,
+    div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] button span {
+        color:#292633 !important;
+        font-family:'Jua','Nunito',sans-serif !important;
+        font-size:1.8rem !important;
+        line-height:1.2 !important;
+        font-weight:400 !important;
+    }
+    div[data-testid="stFormSubmitButton"] button:hover {
+        border:0 !important;
+        filter:saturate(1.12) !important;
+        transform:translateY(-1px);
+    }
+    </style>
+    <div class="setup-page">
+      <h1 class="setup-title">어디로든 <span class="setup-rainbow">떠나자</span></h1>
+      <p class="setup-description">예산과 감성에 맞는 여행지를 AI가 자동으로 추천해드립니다.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    with st.container():
+        st.markdown('<div class="setup-page">', unsafe_allow_html=True)
+        with st.form("destination_discovery_form"):
+            st.markdown('<div class="budget-label"><span class="setup-rainbow">얼마의 예산으로</span> 떠나볼까요?</div>', unsafe_allow_html=True)
+            budget = st.number_input("총 예산 (원)", min_value=10000, max_value=100000000, value=300000, step=10000, format="%d", label_visibility="collapsed")
+            st.markdown('<div class="setup-section-title">어떤 여행을 좋아하나요?</div><p class="mood-help">마음이 끌리는 여행 감성을 골라주세요. 여러 개 선택할 수 있어요.</p>', unsafe_allow_html=True)
+            mood_options = ["바다", "자연·힐링", "역사·문화", "맛집 탐방", "사진·감성", "체험·액티비티", "도시 여행", "조용한 휴식"]
+            mood_cols = st.columns(4)
+            selected_moods = []
+            for idx, mood in enumerate(mood_options):
+                with mood_cols[idx % 4]:
+                    if st.checkbox(mood, value=mood in ["자연·힐링", "맛집 탐방"], key=f"mood_choice_{idx}"):
+                        selected_moods.append(mood)
+            st.markdown('<div class="setup-section-title">나만의 여행 감성</div>', unsafe_allow_html=True)
+            custom_preference = st.text_area("나만의 여행 감성", placeholder="예: 혼자 조용히 바다를 보며 걷고 싶어요", height=105, label_visibility="collapsed")
+            st.markdown('<div class="setup-section-title">여행 기본 정보</div>', unsafe_allow_html=True)
+            small1, small2 = st.columns(2)
+            with small1:
+                travelers = st.number_input("여행 인원", min_value=1, max_value=12, value=2, step=1)
+            with small2:
+                if inventory.get("available") and (data_dir / "city_transport_index.json").exists():
+                    departure_cities = sorted(load_json(data_dir / "city_transport_index.json").keys())
+                else:
+                    departure_cities = ["서울"]
+                origin_city = st.selectbox("출발 도시", departure_cities, index=departure_cities.index("서울") if "서울" in departure_cities else 0)
+            date1, date2 = st.columns(2)
+            with date1:
+                start_date = st.date_input("출발일", value=date.today())
+            with date2:
+                end_date = st.date_input("귀가일", value=date.today() + timedelta(days=1))
+            trip_days = max(1, (end_date - start_date).days + 1)
+            default_meals = 2 if trip_days == 1 else trip_days * 3 - 2
+            meal_count = st.number_input("여행 중 식사 횟수", min_value=0, max_value=trip_days * 3, value=min(default_meals, trip_days * 3), step=1)
+            st.markdown('<div class="setup-submit">', unsafe_allow_html=True)
+            submitted = st.form_submit_button("내 예산과 감성에 맞는 여행지 추천", use_container_width=True)
+            st.markdown('</div>', unsafe_allow_html=True)
         st.markdown('</div>', unsafe_allow_html=True)
-    st.markdown('</div>', unsafe_allow_html=True)
 
-if submitted:
-    if end_date < start_date:
-        st.error("귀가일은 출발일보다 빠를 수 없습니다.")
-    else:
-        request = {
-            "departure_city": origin_city,
-            "departure_date": start_date.isoformat(),
-            "return_date": end_date.isoformat(),
-            "travelers": int(travelers),
-            "total_budget": int(budget),
-            "selected_moods": selected_moods,
-            "custom_preference": custom_preference.strip(),
-        }
-        st.session_state["trip_request"] = {
-            "origin_city": origin_city, "travelers": int(travelers), "budget": int(budget),
-            "departure_date": start_date.isoformat(), "return_date": end_date.isoformat(),
-            "interests": selected_moods, "custom_preference": custom_preference.strip(),
-            "meal_count": int(meal_count),
-        }
-        st.session_state["discovery_request"] = request
-        st.session_state.pop("discovery_result", None)
-        st.session_state.pop("discovery_explanation", None)
-        try:
-            with st.spinner("🌈"):
-                result = discover(data_dir, request, meal_count=int(meal_count))
-                st.session_state["discovery_result"] = result
-                try:
-                    explanation = generate_recommendation_explanation(result)
-                    st.session_state["discovery_explanation"] = explanation
-                except Exception:
-                    st.session_state["discovery_explanation"] = None
-            st.session_state["show_destination_results"] = True
+    if submitted:
+        if end_date < start_date:
+            st.error("귀가일은 출발일보다 뒤여야 합니다.")
+        else:
+            request = {
+                "departure_city": origin_city,
+                "departure_date": start_date.isoformat(),
+                "return_date": end_date.isoformat(),
+                "travelers": int(travelers),
+                "total_budget": int(budget),
+                "selected_moods": selected_moods,
+                "custom_preference": custom_preference.strip(),
+            }
+            st.session_state["trip_request"] = {
+                "origin_city": origin_city, "travelers": int(travelers), "budget": int(budget),
+                "departure_date": start_date.isoformat(), "return_date": end_date.isoformat(),
+                "interests": selected_moods, "custom_preference": custom_preference.strip(),
+                "meal_count": int(meal_count),
+            }
+            st.session_state["discovery_request"] = request
+            st.session_state.pop("discovery_result", None)
+            st.session_state.pop("discovery_explanation", None)
+            st.session_state["discovery_page"] = "loading"
             st.rerun()
-        except Exception as exc:
-            st.error(f"여행지를 추천하지 못했어요: {type(exc).__name__}: {exc}")
+
 
 # STEP 2 · 추천 여행지 선택
-if st.session_state.get("show_destination_results") and st.session_state.get("discovery_result"):
+if st.session_state.get("discovery_page") == "results" and st.session_state.get("discovery_result"):
     result = st.session_state["discovery_result"]
     explanation = st.session_state.get("discovery_explanation") or {}
     st.markdown("""
@@ -355,7 +372,7 @@ if st.session_state.get("show_destination_results") and st.session_state.get("di
             st.session_state["trip_request"]["destination"] = st.session_state["selected_destination_name"]
             st.session_state["destination_choice"] = st.session_state["selected_destination_name"]
             st.session_state["destination_confirmed"] = True
-            st.session_state["show_destination_results"] = False
+            st.session_state["discovery_page"] = "form"
             st.rerun()
     st.markdown('</div>', unsafe_allow_html=True)
     st.stop()
