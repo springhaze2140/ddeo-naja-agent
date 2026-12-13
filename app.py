@@ -139,17 +139,16 @@ if st.session_state.get("discovery_page") == "loading":
     .loading-title { font-family:'Jua',sans-serif; font-size:2.2rem; color:#393342; margin-bottom:1.5rem; }
     .loading-rainbow { font-family:'Jua',sans-serif; background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; }
     .loading-logo { display:block; width:220px; max-width:60vw; height:auto; margin:0 auto; }
-    .stApp:has(.loading-wrap) [data-testid="stSpinner"] {
-        width:100% !important;
-        display:flex !important;
-        justify-content:center !important;
-        align-items:center !important;
-        text-align:center !important;
-        margin:1.5rem auto 0 !important;
+    /* Loading state: hide every previous form/widget and leave only the loading artwork. */
+    .stApp:has(.loading-wrap) [data-testid="stMain"] .block-container > div:not(:has(.loading-wrap)) {
+        display:none !important;
     }
-    .stApp:has(.loading-wrap) [data-testid="stSpinner"] > div {
-        justify-content:center !important;
-        text-align:center !important;
+    .stApp:has(.loading-wrap) [data-testid="stSpinner"] {
+        display:none !important;
+    }
+    .stApp:has(.loading-wrap) [data-testid="stHeader"],
+    .stApp:has(.loading-wrap) [data-testid="stToolbar"] {
+        background:#FFFFFF !important;
     }
     </style>
     <div class="loading-wrap">
