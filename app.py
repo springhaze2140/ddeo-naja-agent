@@ -51,10 +51,12 @@ div.stButton > button[kind="primary"]:hover {
 }
 .caption-soft { color: #777789; font-size: .9rem; }
 .onboarding-wrap { min-height: 68vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:4rem 1rem 2rem; }
-.onboarding-title { font-family:'Jua','Nunito',sans-serif; font-size:clamp(2.35rem,5.4vw,4.1rem); line-height:1.4; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; font-weight:400; }
+.onboarding-title { font-family:'Jua','Nunito',sans-serif !important; font-size:clamp(2.35rem,5.4vw,4.1rem); line-height:1.4; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; font-weight:400; }
 .onboarding-brand { background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; display:inline-block; }
 .onboarding-subtitle { font-family:'Nunito','Jua',sans-serif; font-size:clamp(1rem,2vw,1.22rem); line-height:1.8; color:#777181; font-weight:600; }
-.block-container:has(.onboarding-wrap) div.stButton > button[kind="primary"][data-testid="baseButton-primary"] { font-size:2.6rem; font-family:'Jua','Nunito',sans-serif; min-height:5.8rem; letter-spacing:.04em; }
+.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] { min-height:5.8rem; letter-spacing:.04em; }
+.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] p,
+.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] span { font-family:'Jua','Nunito',sans-serif !important; font-size:3.2rem !important; line-height:1.15 !important; font-weight:400 !important; }
 div[data-testid="stVerticalBlock"]:has(.onboarding-wrap) { gap: .5rem; }
 </style>
 """, unsafe_allow_html=True)
