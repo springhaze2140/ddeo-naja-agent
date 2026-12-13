@@ -1642,34 +1642,36 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             catalogs.get("attractions", []), attraction_query or None,
             "전체", "전체", "전체", False, False,
         )
-        for place in found[:40]:
-            place_id = str(place["id"])
-            selected_place = st.session_state.get("selected_attraction_id") == place_id
-            card_key = f"attraction-card-selected-{place_id}" if selected_place else f"attraction-card-{place_id}"
-            with st.container(key=card_key, border=True):
-                title_col, image_col = st.columns([5.2, 1.25], vertical_alignment="center")
-                with title_col:
-                    st.markdown(f'**{place["name"]}**')
-                    st.caption(f'{place.get("category","관광지")} · {place.get("address","")}')
-                    if place.get("overview"):
-                        st.write(place["overview"])
-                with image_col:
-                    if place.get("image_url"):
-                        st.image(place["image_url"], width=120)
+        # Keep the attraction catalog in a fixed-height scroll area so the page stays compact.
+        with st.container(height=620, border=False):
+            for place in found[:40]:
+                place_id = str(place["id"])
+                selected_place = st.session_state.get("selected_attraction_id") == place_id
+                card_key = f"attraction-card-selected-{place_id}" if selected_place else f"attraction-card-{place_id}"
+                with st.container(key=card_key, border=True):
+                    title_col, image_col = st.columns([5.2, 1.25], vertical_alignment="center")
+                    with title_col:
+                        st.markdown(f'**{place["name"]}**')
+                        st.caption(f'{place.get("category","관광지")} · {place.get("address","")}')
+                        if place.get("overview"):
+                            st.write(place["overview"])
+                    with image_col:
+                        if place.get("image_url"):
+                            st.image(place["image_url"], width=120)
 
-                if st.button(" ", key=f"attraction-card-select-overlay-{place_id}", help="카드 선택"):
-                    st.session_state["selected_attraction_id"] = place_id
-                    st.rerun()
+                    if st.button(" ", key=f"attraction-card-select-overlay-{place_id}", help="카드 선택"):
+                        st.session_state["selected_attraction_id"] = place_id
+                        st.rerun()
 
-                if selected_place and st.button("관광지 장바구니에 담기", key=f'add_attraction_{place_id}'):
-                    add_or_update_cart_item(
-                        cart, place["name"], "attraction", 0, quantity=1,
-                        source=place.get("source", "TourAPI"), is_estimate=True,
-                        metadata={"contentid": place["id"], "address": place.get("address"),
-                                  "image_url": place.get("image_url"), "price_status": "입장료 미확보"},
-                        slot=f'attraction_{place_id}',
-                    )
-                    st.rerun()
+                    if selected_place and st.button("관광지 장바구니에 담기", key=f'add_attraction_{place_id}'):
+                        add_or_update_cart_item(
+                            cart, place["name"], "attraction", 0, quantity=1,
+                            source=place.get("source", "TourAPI"), is_estimate=True,
+                            metadata={"contentid": place["id"], "address": place.get("address"),
+                                      "image_url": place.get("image_url"), "price_status": "입장료 미확보"},
+                            slot=f'attraction_{place_id}',
+                        )
+                        st.rerun()
 
     st.divider()
     if st.button("최종 일정표로 이동", key="open_final_itinerary_bottom", type="primary", use_container_width=True):
