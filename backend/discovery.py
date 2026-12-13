@@ -159,7 +159,7 @@ def generate_budget_alternatives(candidate,conditions,policy):
     for n in range(1,len(strategies)+1):
         for combo in combinations(strategies,n):
             subtotal=cost["subtotal"]-sum(x["saving"] for x in combo); total=subtotal+ceil(subtotal*policy["reserve_rate"])
-            results.append({"city":candidate["city"],"strategies":list(combo),"strategy_count":n,"original_cost":candidate["total_cost"],"adjusted_cost":total,"total_saving":candidate["total_cost"]-total,"remaining_budget":candidate["budget"]-total,"within_budget":total<=candidate["budget"],"requires_confirmation":True})
+            results.append({"destination_id":candidate["destination_id"],"city":candidate["city"],"strategies":list(combo),"strategy_count":n,"original_cost":candidate["total_cost"],"adjusted_cost":total,"total_saving":candidate["total_cost"]-total,"remaining_budget":candidate["budget"]-total,"within_budget":total<=candidate["budget"],"requires_confirmation":True})
     return sorted(results,key=lambda x:(not x["within_budget"],max(0,-x["remaining_budget"]),x["strategy_count"],x["adjusted_cost"]))
 
 def discover(data_dir,request,meal_count=None,policy=None):
