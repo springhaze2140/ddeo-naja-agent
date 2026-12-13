@@ -615,22 +615,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         position:relative !important;
         z-index:10 !important;
     }
-    div[class*="st-key-stay-card-"]:not([class*="select-overlay"]) button[kind],
-    div[class*="st-key-attraction-card-"]:not([class*="select-overlay"]) button[kind] {
-        width:100% !important;
-        min-height:5rem !important;
-        height:auto !important;
-        text-align:left !important;
-        white-space:pre-wrap !important;
-        justify-content:flex-start !important;
-        border-radius:13px !important;
-        padding:1rem 1.1rem 1rem 3.1rem !important;
-        border:1px solid #EAE4DD !important;
-        background:#FFFFFF !important;
-        color:#292633 !important;
-        position:relative !important;
-        box-shadow:none !important;
-    }
+    /* Card selection overlay is invisible; only the explicit add button is styled. */
     div[class*="st-key-stay-select-"] button::before,
     div[class*="st-key-attraction-select-"] button::before {
         content:"";
@@ -845,33 +830,46 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
     div[class*="st-key-stay-card-"]:not([class*="select-overlay"])::before,
     div[class*="st-key-attraction-card-"]:not([class*="select-overlay"])::before {
         left:1.05rem !important;
-        top:50% !important;
-        transform:translateY(-50%) !important;
+        top:1.15rem !important;
+        transform:none !important;
         width:1.05rem !important;
         height:1.05rem !important;
         box-sizing:border-box !important;
     }
+    div[class*="st-key-add_stay_"],
+    div[class*="st-key-add_attraction_"] {
+        display:flex !important;
+        justify-content:flex-end !important;
+        width:100% !important;
+        position:relative !important;
+        z-index:10 !important;
+    }
     div[class*="st-key-add_stay_"] button,
     div[class*="st-key-add_attraction_"] button {
+        display:inline-flex !important;
+        align-items:center !important;
+        justify-content:center !important;
         width:auto !important;
         min-width:0 !important;
-        min-height:2.35rem !important;
-        height:2.35rem !important;
-        padding:.35rem 1rem !important;
+        max-width:max-content !important;
+        min-height:2.15rem !important;
+        height:2.15rem !important;
+        padding:.25rem .85rem !important;
+        margin:0 !important;
         border:0 !important;
-        border-radius:10px !important;
+        border-radius:7px !important;
         background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
         color:#292633 !important;
         font-family:'Jua','Nunito',sans-serif !important;
-        font-size:.95rem !important;
+        font-size:.9rem !important;
         font-weight:400 !important;
-        box-shadow:0 4px 12px rgba(160,125,185,.16) !important;
+        box-shadow:0 3px 9px rgba(160,125,185,.14) !important;
     }
     div[class*="st-key-add_stay_"] button *,
     div[class*="st-key-add_attraction_"] button * {
         color:#292633 !important;
         font-family:'Jua','Nunito',sans-serif !important;
-        font-size:.95rem !important;
+        font-size:.9rem !important;
         font-weight:400 !important;
     }
     </style>
@@ -1168,7 +1166,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.session_state["selected_stay_id"] = stay_id
                     st.rerun()
 
-                if selected_stay and st.button("숙박 장바구니에 담기", key=f'add_stay_{stay_id}', use_container_width=True):
+                if selected_stay and st.button("숙박 장바구니에 담기", key=f'add_stay_{stay_id}'):
                     add_or_update_cart_item(
                         cart, f'{stay["name"]} - {stay["room_name"]}',
                         "accommodation", int(stay["price"]), quantity=1,
@@ -1202,7 +1200,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.session_state["selected_attraction_id"] = place_id
                     st.rerun()
 
-                if selected_place and st.button("관광지 장바구니에 담기", key=f'add_attraction_{place_id}', use_container_width=True):
+                if selected_place and st.button("관광지 장바구니에 담기", key=f'add_attraction_{place_id}'):
                     add_or_update_cart_item(
                         cart, place["name"], "attraction", 0, quantity=1,
                         source=place.get("source", "TourAPI"), is_estimate=True,
