@@ -282,7 +282,6 @@ if "active_catalogs" in st.session_state:
         st.write("선택한 날짜의 TAGO 실제 운행정보를 조회합니다. 가는 편과 돌아오는 편은 각각 선택할 수 있습니다.")
         if st.button("왕복 교통편 검색", key="search_round_trip_transport"):
             try:
-                today_kst = date.today()
                 today_kst = __import__("datetime").datetime.now(ZoneInfo("Asia/Seoul")).date()
                 same_day_outbound = date.fromisoformat(req["departure_date"]) == today_kst
                 policy = {
