@@ -266,7 +266,7 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
     old_profiles=_json(data_dir/"destination_profiles.json",{})
     profile_inputs={x["destination_id"]:x for x in evidence_inputs}
     save_json_atomic(data_dir/"destination_profile_inputs.json",profile_inputs)
-    profiles={}
+    profiles=dict(old_profiles) if not collect_profiles else {}
     if collect_profiles:
         client=OpenAI(api_key=_key("OPENAI_API_KEY"),timeout=60,max_retries=2)
         for evidence in evidence_inputs:
