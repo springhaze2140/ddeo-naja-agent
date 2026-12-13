@@ -754,6 +754,44 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         white-space:pre;
         overflow:hidden;
     }
+    div[class*="st-key-transport-panel-"] {
+        background:#FFFFFF !important;
+        border:1px solid #EAE4DD !important;
+        border-radius:20px !important;
+        padding:1rem 1.15rem !important;
+        margin:.65rem 0 1.1rem !important;
+        box-shadow:0 7px 20px rgba(55,45,25,.06) !important;
+    }
+    div.st-key-add_transport_outbound button,
+    div.st-key-add_transport_inbound button {
+        width:100% !important;
+        min-height:3.2rem !important;
+        border:0 !important;
+        border-radius:12px !important;
+        background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
+        color:#292633 !important;
+        font-family:'Jua','Nunito',sans-serif !important;
+        font-size:1.2rem !important;
+        font-weight:400 !important;
+        box-shadow:0 6px 16px rgba(160,125,185,.18) !important;
+    }
+    div.st-key-add_transport_outbound button *,
+    div.st-key-add_transport_inbound button * {
+        color:#292633 !important;
+        font-family:'Jua','Nunito',sans-serif !important;
+        font-size:1.2rem !important;
+        font-weight:400 !important;
+    }
+    div.st-key-open_final_itinerary_bottom button,
+    div.st-key-open_final_itinerary_bottom button * {
+        font-family:'Jua','Nunito',sans-serif !important;
+        font-size:1.8rem !important;
+        font-weight:400 !important;
+    }
+    div.st-key-open_final_itinerary_bottom button {
+        min-height:4.2rem !important;
+        border-radius:14px !important;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -883,87 +921,78 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         if transport_result and transport_result.get("destination_city") == destination_name:
             for direction, heading in [("outbound", "가는 편"), ("inbound", "돌아오는 편")]:
                 options = transport_result.get(direction, [])
-                st.markdown(f"#### {heading}")
-                if not options:
-                    st.caption("조회된 교통편이 없습니다.")
-                    continue
+                with st.container(key=f"transport-panel-{direction}", border=True):
+                    st.markdown(f"#### {heading}")
+                    if not options:
+                        st.caption("조회된 교통편이 없습니다.")
+                        continue
 
-                # 라디오 버튼과 운행 정보를 같은 한 줄에 배치해 헤더와 행을 일치시킵니다.
-                import unicodedata
+                    import unicodedata
 
-                def display_width(value):
-                    return sum(
-                        2 if unicodedata.east_asian_width(ch) in ("F", "W", "A") else 1
-                        for ch in str(value)
-                    )
-
-                def fit_cell(value, width):
-                    value = str(value)
-                    while value and display_width(value) > width:
-                        value = value[:-1]
-                    return value + " " * max(0, width - display_width(value))
-
-                widths = (8, 22, 15, 12)
-
-                def format_transport_row(row):
-                    departure_time = str(row.get("departure_time", ""))[-8:-3]
-                    route = f'{row.get("departure", "")} → {row.get("arrival", "")}'
-                    train_type = f'{row.get("type", "")} {row.get("grade", "")}'.strip()
-                    total_price = f'{int(row.get("total_price", 0)):,}원'
-                    return (
-                        fit_cell(departure_time, widths[0]) + " │ " +
-                        fit_cell(route, widths[1]) + " │ " +
-                        fit_cell(train_type, widths[2]) + " │ " +
-                        fit_cell(total_price, widths[3])
-                    )
-
-                header = (
-                    fit_cell("출발 시간", widths[0]) + " │ " +
-                    fit_cell("출발지 → 도착지", widths[1]) + " │ " +
-                    fit_cell("열차 종류", widths[2]) + " │ " +
-                    fit_cell("총 가격", widths[3])
-                )
-                st.markdown(
-                    f'<div class="transport-table-header">{header}</div>',
-                    unsafe_allow_html=True,
-                )
-
-                # 라디오 옵션 하나가 표의 한 행입니다. 전체 폭을 사용해 줄바꿈을 방지합니다.
-                with st.container(height=365, border=False):
-                    with st.container(key=f"transport-radio-{direction}"):
-                        selected_idx = st.radio(
-                            f"{heading} 선택",
-                            options=list(range(len(options))),
-                            index=0,
-                            format_func=lambda i, rows=options: format_transport_row(rows[i]),
-                            key=f"selected_transport_card_v2_{direction}",
-                            label_visibility="collapsed",
+                    def display_width(value):
+                        return sum(
+                            2 if unicodedata.east_asian_width(ch) in ("F", "W", "A") else 1
+                            for ch in str(value)
                         )
 
-                # 세션 상태에 이전 선택값이 남아 있더라도 유효한 인덱스로 보정합니다.
-                if not isinstance(selected_idx, int) or not (0 <= selected_idx < len(options)):
-                    selected_idx = 0
-                option = options[selected_idx]
-                detail_cols = st.columns(4)
-                detail_values = [
-                    ("출발", option.get("departure_time", "")[-8:-3]),
-                    ("소요 시간", f'{option.get("duration_min", 0)}분'),
-                    ("1인 요금", f'{int(option.get("price", 0)):,}원'),
-                    ("총 요금", f'{int(option.get("total_price", 0)):,}원'),
-                ]
-                for col, (label, value) in zip(detail_cols, detail_values):
-                    with col:
-                        st.caption(label)
-                        st.markdown(f"**{value}**")
+                    def fit_cell(value, width):
+                        value = str(value)
+                        while value and display_width(value) > width:
+                            value = value[:-1]
+                        return value + " " * max(0, width - display_width(value))
 
-                if st.button(f"{heading} 장바구니에 담기", key=f"add_transport_{direction}"):
-                    add_or_update_cart_item(
-                        cart, f'{option["departure"]} → {option["arrival"]} ({option["type"]}, {option["grade"]})',
-                        "transport", int(option["price"]), quantity=int(req["travelers"]),
-                        source="TAGO 실제 요청 날짜 조회 운임", is_estimate=False,
-                        metadata=option, slot=direction,
+                    widths = (8, 22, 15, 12)
+
+                    def format_transport_row(row):
+                        departure_time = str(row.get("departure_time", ""))[-8:-3]
+                        route = f'{row.get("departure", "")} → {row.get("arrival", "")}'
+                        train_type = f'{row.get("type", "")} {row.get("grade", "")}'.strip()
+                        total_price = f'{int(row.get("total_price", 0)):,}원'
+                        return (
+                            fit_cell(departure_time, widths[0]) + " │ " +
+                            fit_cell(route, widths[1]) + " │ " +
+                            fit_cell(train_type, widths[2]) + " │ " +
+                            fit_cell(total_price, widths[3])
+                        )
+
+                    header = (
+                        fit_cell("출발 시간", widths[0]) + " │ " +
+                        fit_cell("출발지 → 도착지", widths[1]) + " │ " +
+                        fit_cell("열차 종류", widths[2]) + " │ " +
+                        fit_cell("총 가격", widths[3])
                     )
-                    st.rerun()
+                    st.markdown(
+                        f'<div class="transport-table-header">{header}</div>',
+                        unsafe_allow_html=True,
+                    )
+
+                    with st.container(height=365, border=False):
+                        with st.container(key=f"transport-radio-{direction}"):
+                            selected_idx = st.radio(
+                                f"{heading} 선택",
+                                options=list(range(len(options))),
+                                index=0,
+                                format_func=lambda i, rows=options: format_transport_row(rows[i]),
+                                key=f"selected_transport_card_v2_{direction}",
+                                label_visibility="collapsed",
+                            )
+
+                    if not isinstance(selected_idx, int) or not (0 <= selected_idx < len(options)):
+                        selected_idx = 0
+                    option = options[selected_idx]
+
+                    if st.button(
+                        "가는 편 장바구니에 담기" if direction == "outbound" else "오는 편 장바구니에 담기",
+                        key=f"add_transport_{direction}",
+                        use_container_width=True,
+                    ):
+                        add_or_update_cart_item(
+                            cart, f'{option["departure"]} → {option["arrival"]} ({option["type"]}, {option["grade"]})',
+                            "transport", int(option["price"]), quantity=int(req["travelers"]),
+                            source="TAGO 실제 요청 날짜 조회 운임", is_estimate=False,
+                            metadata=option, slot=direction,
+                        )
+                        st.rerun()
 
     with tab_food:
         food_rows = catalogs.get("food", [])
