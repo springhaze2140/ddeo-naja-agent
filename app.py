@@ -297,7 +297,7 @@ if st.session_state.get("show_destination_results") and st.session_state.get("di
             with st.container():
                 left, right = st.columns([.07,.93])
                 with left:
-                    st.radio("추천 여행지 선택", ["선택"], key=f"recommended_radio_{did}", label_visibility="collapsed")
+                    st.radio("", [candidate["city"]], format_func=lambda _: "", key=f"recommended_radio_{did}", label_visibility="collapsed")
                 with right:
                     st.markdown('<div class="destination-card">', unsafe_allow_html=True)
                     st.markdown(f'<div class="destination-name">{candidate["city"]}</div>', unsafe_allow_html=True)
@@ -311,10 +311,9 @@ if st.session_state.get("show_destination_results") and st.session_state.get("di
                     with st.expander("비용 자세히 보기"):
                         cost_detail(candidate)
                     st.markdown('</div>', unsafe_allow_html=True)
-                    if st.button("이 여행지 선택", key=f"pick_recommended_{did}", use_container_width=True):
+                    if st.session_state.get(f"recommended_radio_{did}") == candidate["city"]:
                         st.session_state["selected_destination_id"] = did
                         st.session_state["selected_destination_name"] = candidate["city"]
-                        st.rerun()
     else:
         st.info("현재 예산 조건에 맞는 추천 여행지가 없어요.")
 
@@ -326,17 +325,16 @@ if st.session_state.get("show_destination_results") and st.session_state.get("di
             with st.container():
                 left, right = st.columns([.07,.93])
                 with left:
-                    st.radio("절약 대안 여행지 선택", ["선택"], key=f"alternative_radio_{did}", label_visibility="collapsed")
+                    st.radio("", [candidate["city"]], format_func=lambda _: "", key=f"alternative_radio_{did}", label_visibility="collapsed")
                 with right:
                     st.markdown('<div class="destination-card">', unsafe_allow_html=True)
                     st.markdown(f'<div class="destination-name">{candidate["city"]}</div>', unsafe_allow_html=True)
                     st.markdown(f'<div class="small-cost">예상 비용 · {int(candidate["adjusted_cost"]):,}원</div>', unsafe_allow_html=True)
                     st.markdown('</div>', unsafe_allow_html=True)
-                    if st.button("이 여행지 선택", key=f"pick_alternative_{did}", use_container_width=True):
+                    if st.session_state.get(f"alternative_radio_{did}") == candidate["city"]:
                         st.session_state["selected_destination_id"] = did
                         st.session_state["selected_destination_name"] = candidate["city"]
                         st.session_state["selected_destination_alternative"] = candidate
-                        st.rerun()
 
     st.markdown('<div class="alternative-title">여행지 직접 선택</div>', unsafe_allow_html=True)
     city_options = [x.get("city","") for x in registry]
