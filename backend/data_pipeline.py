@@ -264,23 +264,29 @@ def _profile_detail_sample_ids(rows, limit=40):
     return set(selected)
 def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
                           refresh_regions: bool=True, refresh_details: bool=True,
-                          build_vectors: bool=True, collect_profiles: bool=True):
+                          build_vectors: bool=True, collect_profiles: bool=True,
+                          collect_tago_index: bool=True,
+                          transport_departure_date: str|None=None,
+                          transport_return_date: str|None=None,
+                          transport_origin_city: str="서울"):
     """Run the Colab static-data pipeline. This is an admin operation, not a web request."""
     from openai import OpenAI
     import chromadb
     data_dir=Path(data_dir); data_dir.mkdir(parents=True,exist_ok=True)
     report={"started_at":datetime.now(timezone.utc).isoformat(),"regions":[],"errors":[]}
     report["good_price"]=_process_good_price_csv(Path(good_price_csv),data_dir)
-    try:
-        from .tago_index import collect_city_transport_index
-        transport_index, transport_errors = collect_city_transport_index()
-        save_json_atomic(data_dir/"city_transport_index.json", transport_index)
-        report["transport_index"] = {city:{kind:len(items) for kind,items in services.items()} for city,services in transport_index.items()}
-        report["transport_index_errors"] = transport_errors
-    except Exception as exc:
-        report["errors"].append({"stage":"TAGO facility index","error":str(exc)})
-        if not (data_dir/"city_transport_index.json").exists():
-            raise
+    if collect_tago_index:
+        try:
+            from .tago_index import collect_city_transport_index
+            transport_index, transport_errors = collect_city_transport_index()
+            save_json_atomic(data_dir/"city_transport_index.json", transport_index)
+            report["transport_index"] = {city:{kind:len(items) for kind,items in services.items()} for city,services in transport_index.items()}
+            report["transport_index_errors"] = transport_errors
+        except Exception as exc:
+            report["errors"].append({"stage":"TAGO facility index","error":str(exc)})
+            if not (data_dir/"city_transport_index.json").exists(): raise
+    else:
+        transport_index = _json(data_dir/"city_transport_index.json", {})
 
     region_codes=collect_national_region_codes()
     save_json_atomic(data_dir/"national_region_codes.json",region_codes)
@@ -328,6 +334,24 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
         if not (data_dir/"regional_room_records.json").exists():
             raise
 
+    if transport_departure_date and transport_return_date:
+        from .tago_collection import build_schedule_tasks, collect_schedules
+        transport_index = transport_index or _json(data_dir/"city_transport_index.json", {})
+        trip_dates = {"departure_date": transport_departure_date, "return_date": transport_return_date}
+        tasks = build_schedule_tasks(transport_index, transport_origin_city, trip_dates)
+        cache = _json(data_dir/"transport_schedule_cache.json", {})
+        route_index = _json(data_dir/"transport_route_index.json", {})
+        results, errors, stats = collect_schedules(tasks, cache, route_index, data_dir/"transport_schedule_cache.json", data_dir/"transport_route_index.json")
+        report["tago_schedule_collection"] = stats
+        report["tago_schedule_errors"] = errors[:100]
+        report["tago_schedule_coverage"] = {
+            city: {
+                "outbound_routes": sum(1 for x in results if x["destination_city"]==city and x["direction"]=="outbound" and x["rows"]),
+                "inbound_routes": sum(1 for x in results if x["destination_city"]==city and x["direction"]=="inbound" and x["rows"]),
+                "outbound_schedules": sum(len(x["rows"]) for x in results if x["destination_city"]==city and x["direction"]=="outbound"),
+                "inbound_schedules": sum(len(x["rows"]) for x in results if x["destination_city"]==city and x["direction"]=="inbound"),
+            } for city in transport_index if city != transport_origin_city
+        }
     # Destination Profile and input evidence, retaining old profile cache on failure.
     old_profiles=_json(data_dir/"destination_profiles.json",{})
     profile_inputs={x["destination_id"]:x for x in evidence_inputs}
