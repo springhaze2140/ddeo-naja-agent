@@ -564,8 +564,8 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         border:2px solid #B49AE8 !important;
         background:#FFFCFF !important;
     }
-    div[class*="st-key-stay-card-"]::before,
-    div[class*="st-key-attraction-card-"]::before {
+    div[class*="st-key-stay-card-"]:not([class*="select-overlay"])::before,
+    div[class*="st-key-attraction-card-"]:not([class*="select-overlay"])::before {
         content:"";
         position:absolute;
         left:1.1rem;
@@ -578,8 +578,8 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         z-index:2;
         pointer-events:none;
     }
-    div[class*="st-key-stay-card-selected-"]::before,
-    div[class*="st-key-attraction-card-selected-"]::before {
+    div[class*="st-key-stay-card-selected-"]:not([class*="select-overlay"])::before,
+    div[class*="st-key-attraction-card-selected-"]:not([class*="select-overlay"])::before {
         border:5px solid #B49AE8;
     }
     div[class*="st-key-stay-card-select-overlay-"],
