@@ -51,6 +51,17 @@ div.stButton > button[kind="primary"]:hover {
     border: 0; filter: saturate(1.08); transform: translateY(-1px);
 }
 .caption-soft { color: #777789; font-size: .9rem; }
+
+.page-brand-heading { display:flex; align-items:center; gap:.7rem; margin:0 0 .6rem; }
+.page-brand-logo { width:54px; height:54px; object-fit:contain; flex:0 0 auto; }
+.page-brand-heading .setup-title,
+.page-brand-heading .result-title,
+.page-brand-heading .trip-title { margin:0 !important; }
+@media (max-width:600px) {
+  .page-brand-logo { width:42px; height:42px; }
+  .page-brand-heading { gap:.5rem; }
+}
+
 /* Travel exploration segmented slide menu */
 .stApp [data-testid="stSegmentedControl"] {
     background:#FFF9E9 !important;
@@ -317,7 +328,7 @@ if st.session_state.get("discovery_page") not in ("loading", "results", "travel"
     }
     </style>
     <div class="setup-page">
-      <h1 class="setup-title">어디로든 <span class="setup-rainbow">떠나자</span></h1>
+      <div class="page-brand-heading"><img class="page-brand-logo" src="https://raw.githubusercontent.com/springhaze2140/ddeo-naja-agent/main/%EB%A1%9C%EA%B3%A0.png" alt="떠나자 로고"><h1 class="setup-title">어디로든 <span class="setup-rainbow">떠나자</span></h1></div>
       <p class="setup-description">예산과 감성에 맞는 여행지를 AI가 자동으로 추천해드립니다.</p>
     </div>
     """, unsafe_allow_html=True)
@@ -460,7 +471,7 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
         box-shadow:0 9px 24px rgba(160,125,185,.25) !important;
     }
     </style>
-    <h1 class="result-title">추천 여행지로 <span class="result-rainbow">떠나자</span></h1>
+    <div class="page-brand-heading"><img class="page-brand-logo" src="https://raw.githubusercontent.com/springhaze2140/ddeo-naja-agent/main/%EB%A1%9C%EA%B3%A0.png" alt="떠나자 로고"><h1 class="result-title">추천 여행지로 <span class="result-rainbow">떠나자</span></h1></div>
     """, unsafe_allow_html=True)
 
     registry = load_destination_registry(data_dir)
@@ -1044,8 +1055,9 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         final_index = (ord(last_char) - 0xAC00) % 28 if has_final else 0
         destination_particle = "로" if not has_final or final_index == 8 else "으로"
         st.markdown(
+            f'<div class="page-brand-heading"><img class="page-brand-logo" src="https://raw.githubusercontent.com/springhaze2140/ddeo-naja-agent/main/%EB%A1%9C%EA%B3%A0.png" alt="떠나자 로고">'
             f'<h1 class="trip-title"><span style="color:#292633">{title_prefix}{destination_particle}</span> '
-            f'<span class="trip-rainbow">떠나자</span></h1>',
+            f'<span class="trip-rainbow">떠나자</span></h1></div>',
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -1080,7 +1092,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
 
     if st.session_state.get("discovery_page") == "itinerary":
         st.divider()
-        st.markdown('<h2 class="trip-title">나의 <span class="trip-rainbow">최종 일정표</span></h2>', unsafe_allow_html=True)
+        st.markdown('<div class="page-brand-heading"><img class="page-brand-logo" src="https://raw.githubusercontent.com/springhaze2140/ddeo-naja-agent/main/%EB%A1%9C%EA%B3%A0.png" alt="떠나자 로고"><h2 class="trip-title">나의 <span class="trip-rainbow">최종 일정표</span></h2></div>', unsafe_allow_html=True)
 
         # 장바구니에 담은 관광지 중 좌표가 있는 장소를 골라 현지 교통 경로를 계산합니다.
         cart_attractions = [
