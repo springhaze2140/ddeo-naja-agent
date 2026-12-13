@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 import streamlit as st
 
@@ -281,9 +282,13 @@ if "active_catalogs" in st.session_state:
         st.write("선택한 날짜의 TAGO 실제 운행정보를 조회합니다. 가는 편과 돌아오는 편은 각각 선택할 수 있습니다.")
         if st.button("왕복 교통편 검색", key="search_round_trip_transport"):
             try:
+                today_kst = date.today()
+                today_kst = __import__("datetime").datetime.now(ZoneInfo("Asia/Seoul")).date()
+                same_day_outbound = date.fromisoformat(req["departure_date"]) == today_kst
                 policy = {
                     "earliest_departure": "06:00",
-                    "latest_destination_arrival": "14:00",
+                    # 당일 출발 검색은 현재 시각 이후의 운행편을 찾을 수 있도록 도착 제한을 완화합니다.
+                    "latest_destination_arrival": "23:59" if same_day_outbound else "14:00",
                     "earliest_return_departure": "16:00",
                     "latest_home_arrival": "23:59",
                 }
