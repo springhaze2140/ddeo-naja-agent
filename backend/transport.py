@@ -214,118 +214,60 @@ def search_round_trip_transport(city_transport_index: dict, origin_city: str,
                                 return_date: str, travelers: int,
                                 secrets: dict | None = None,
                                 policy: dict | None = None,
-                                max_route_pairs: int = 18) -> dict:
-    """Search actual TAGO departures for both directions using saved facility IDs.
-
-    Uses the same station/terminal pairing design as Colab Cells 154-157.
-    The function limits route-pair calls to keep API usage bounded.
-    """
-    from datetime import date, datetime, time as clock_time
-
+                                max_route_pairs: int = 18,
+                                data_dir: str | None = None) -> dict:
+    """Colab Cells 154-165: paired TAGO search, disk cache, route history and reference fares."""
+    import json
+    from pathlib import Path
+    from .tago_collection import search_with_reference
     if travelers < 1:
         raise ValueError("여행 인원은 1명 이상이어야 합니다.")
-    if origin_city not in city_transport_index:
-        raise KeyError(f"출발 지역 교통시설 정보가 없습니다: {origin_city}")
-    if destination_city not in city_transport_index:
-        raise KeyError(f"도착 지역 교통시설 정보가 없습니다: {destination_city}")
-    date.fromisoformat(departure_date)
-    date.fromisoformat(return_date)
-
-    policy = policy or {}
-    windows = {
-        "outbound": (
-            clock_time.fromisoformat(policy.get("earliest_departure", "06:00")),
-            clock_time.fromisoformat(policy.get("latest_destination_arrival", "14:00")),
-            departure_date,
-        ),
-        "inbound": (
-            clock_time.fromisoformat(policy.get("earliest_return_departure", "16:00")),
-            clock_time.fromisoformat(policy.get("latest_home_arrival", "23:59")),
-            return_date,
-        ),
+    conditions = {
+        "departure_date": departure_date,
+        "return_date": return_date,
+        "travelers": int(travelers),
+        "transport_policy": policy or {},
     }
-    origin_facilities = city_transport_index[origin_city]
-    destination_facilities = city_transport_index[destination_city]
-    all_options = {"outbound": [], "inbound": []}
-    errors = []
-    calls = 0
-
+    cache = {}
+    cache_path = route_path = None
+    if data_dir:
+        root = Path(data_dir)
+        cache_path = root / "transport_schedule_cache.json"
+        route_path = root / "transport_route_index.json"
+        try: cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError): cache = {}
+    result = search_with_reference(
+        city_transport_index, origin_city, destination_city,
+        conditions, cache, allow_reference=True, max_route_pairs=max_route_pairs,
+    )
+    if cache_path:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        route_index = {}
+        if route_path and route_path.exists():
+            try: route_index = json.loads(route_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError): route_index = {}
+        for direction in ("outbound", "inbound"):
+            for option in result[direction] + result["reference"][direction]:
+                service=option["type"]; dep=option.get("departure_id"); arr=option.get("arrival_id")
+                if dep is None or arr is None: continue
+                key="|".join((service,str(dep),str(arr)))
+                record=route_index.setdefault(key,{"service":service,"departure_id":str(dep),"arrival_id":str(arr),"successful_dates":[],"empty_dates":[]})
+                checked=option.get("schedule_date", option.get("reference_date", ""))
+                bucket="successful_dates"
+                if checked and checked not in record[bucket]: record[bucket].append(checked)
+        route_path.write_text(json.dumps(route_index, ensure_ascii=False), encoding="utf-8")
     for direction in ("outbound", "inbound"):
-        dep_city_facilities, arr_city_facilities = (
-            (origin_facilities, destination_facilities)
-            if direction == "outbound"
-            else (destination_facilities, origin_facilities)
-        )
-        travel_date = windows[direction][2]
-        earliest, latest = windows[direction][0], windows[direction][1]
-        pair_tasks = []
-        for service in ("train", "express_bus", "intercity_bus"):
-            dep_items = dep_city_facilities.get(service, [])
-            arr_items = arr_city_facilities.get(service, [])
-            for dep in dep_items:
-                for arr in arr_items:
-                    if str(dep.get("id")) != str(arr.get("id")):
-                        pair_tasks.append((service, dep, arr))
-        pair_tasks = pair_tasks[:max_route_pairs]
-
-        for service, dep, arr in pair_tasks:
-            try:
-                key = _get_tago_key(service, secrets)
-                rows = _fetch_tago_route(
-                    service, dep["id"], arr["id"],
-                    date.fromisoformat(travel_date).strftime("%Y%m%d"), key,
-                )
-                calls += 1
-                for row in rows:
-                    option = _normalize_tago_schedule(
-                        row, service,
-                        date.fromisoformat(travel_date).strftime("%Y%m%d"),
-                        dep.get("name", ""), arr.get("name", ""),
-                    )
-                    if option is None:
-                        continue
-                    dep_dt = datetime.fromisoformat(option["departure_time"])
-                    arr_dt = datetime.fromisoformat(option["arrival_time"])
-                    if dep_dt.date() != date.fromisoformat(travel_date):
-                        continue
-                    if arr_dt.date() != date.fromisoformat(travel_date):
-                        continue
-                    if dep_dt.time() < earliest or arr_dt.time() > latest:
-                        continue
-                    option.update({
-                        "direction": direction,
-                        "travelers": travelers,
-                        "total_price": option["price"] * travelers,
-                        "price_status": "실제 요청 날짜 조회 운임",
-                        "departure_id": dep["id"],
-                        "arrival_id": arr["id"],
-                    })
-                    all_options[direction].append(option)
-            except Exception as exc:
-                errors.append({
-                    "direction": direction,
-                    "service": service,
-                    "departure": dep.get("name"),
-                    "arrival": arr.get("name"),
-                    "error": str(exc),
-                })
-
-    for direction in all_options:
-        unique = {}
-        for option in all_options[direction]:
-            key = (option["id"], option["departure_time"], option["arrival_time"], option["price"])
-            unique[key] = option
-        all_options[direction] = sorted(
-            unique.values(),
-            key=lambda x: (x["price"], x["duration_min"], x["departure_time"]),
-        )
-
-    return {
-        "outbound": all_options["outbound"],
-        "inbound": all_options["inbound"],
-        "errors": errors,
-        "api_route_calls": calls,
+        for option in result[direction] + result["reference"][direction]:
+            option["direction"] = direction
+            option["travelers"] = int(travelers)
+            option["total_price"] = int(option["price"]) * int(travelers)
+            option.setdefault("departure_id", None)
+            option.setdefault("arrival_id", None)
+    result.update({
         "origin_city": origin_city,
         "destination_city": destination_city,
-        "travelers": travelers,
-    }
+        "travelers": int(travelers),
+        "api_route_calls": sum(1 for x in result.get("errors", [])) + sum(1 for d in ("outbound", "inbound") for x in result[d] if not x.get("is_reference")),
+    })
+    return result
