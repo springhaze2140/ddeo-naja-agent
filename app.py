@@ -34,8 +34,8 @@ st.set_page_config(
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&family=Nunito:wght@400;500;600;700;800&display=swap');
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: #FFF9E9 !important; color: #292633; font-family: 'Nunito','Jua',sans-serif; }
-[data-testid="stHeader"] { background: rgba(255,249,233,.92) !important; }
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: #FFFFFF !important; color: #292633; font-family: 'Nunito','Jua',sans-serif; }
+[data-testid="stHeader"] { background: rgba(255,255,255,.96) !important; }
 .block-container { max-width: 1180px; padding-top: 2rem; }
 div[data-testid="stMetric"] {
     background: #FFFFFF; border: 1px solid #ECECF2;
@@ -51,6 +51,32 @@ div.stButton > button[kind="primary"]:hover {
     border: 0; filter: saturate(1.08); transform: translateY(-1px);
 }
 .caption-soft { color: #777789; font-size: .9rem; }
+/* Global palette inversion: white page canvas with soft-yellow content cards. */
+body .stApp div[data-testid="stForm"],
+body .stApp div[data-testid="stForm"] > form,
+body .stApp div[data-testid="stCheckbox"],
+body .stApp div[data-testid="stExpander"],
+body .stApp div[data-testid="stMetric"],
+body .stApp [class*="st-key-destination-card-"],
+body .stApp [class*="st-key-transport-panel-"],
+body .stApp [class*="st-key-stay-card-"]:not([class*="select-overlay"]),
+body .stApp [class*="st-key-attraction-card-"]:not([class*="select-overlay"]),
+body .stApp div.st-key-selected-menu-panel,
+body .stApp div.st-key-budget-advice-panel,
+body .stApp .cart-panel,
+body .stApp .item-card {
+    background:#FFF9E9 !important;
+    background-color:#FFF9E9 !important;
+}
+body .stApp [class*="st-key-destination-card-"] > div,
+body .stApp [class*="st-key-transport-panel-"] > div,
+body .stApp [class*="st-key-stay-card-"]:not([class*="select-overlay"]) > div,
+body .stApp [class*="st-key-attraction-card-"]:not([class*="select-overlay"]) > div,
+body .stApp div.st-key-selected-menu-panel > div,
+body .stApp div.st-key-budget-advice-panel > div {
+    background-color:transparent !important;
+}
+
 .stApp:has(.onboarding-wrap),
 .stApp:has(.onboarding-wrap) [data-testid="stAppViewContainer"],
 .stApp:has(.onboarding-wrap) [data-testid="stMain"],
