@@ -166,8 +166,8 @@ if st.session_state.get("discovery_page") == "loading":
     .loading-rainbow { font-family:'Jua',sans-serif; background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; }
     .loading-logo { display:block; width:220px; max-width:60vw; height:auto; margin:0 auto; }
     .loading-message { position:absolute; left:0; right:0; bottom:3.1rem; text-align:center; font-family:'Gowun Dodum',sans-serif; font-size:1.15rem; color:#77717A; }
-    .loading-progress-track { position:absolute; left:50%; bottom:.8rem; transform:translateX(-50%); width:min(94%,960px); height:14px; overflow:hidden; border:1px solid #E8DFE5; border-radius:999px; background:#FFFDFB; box-sizing:border-box; }
-    .loading-progress-fill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#F28DBD 0%,#B49AE8 35%,#82B9EC 68%,#75CFA8 100%); animation:loadingFill 22s cubic-bezier(.18,.72,.28,1) forwards; }
+    .loading-progress-track { position:absolute; left:50%; bottom:.8rem; transform:translateX(-50%); width:min(94%,960px); height:8px !important; min-height:8px !important; max-height:8px !important; padding:0 !important; overflow:hidden; border:0 !important; border-radius:999px; background:transparent !important; box-shadow:none !important; box-sizing:border-box; }
+    .loading-progress-fill { display:block; height:8px !important; min-height:8px !important; width:0%; padding:0 !important; border:0 !important; border-radius:999px; background:linear-gradient(90deg,#F28DBD 0%,#B49AE8 35%,#82B9EC 68%,#75CFA8 100%); animation:loadingFill 22s cubic-bezier(.18,.72,.28,1) forwards; }
     @keyframes loadingFill { 0% { width:0%; } 75% { width:82%; } 100% { width:92%; } }
     /* Loading state: hide all Streamlit element containers except the one holding the logo. */
     .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"] {
@@ -176,6 +176,14 @@ if st.session_state.get("discovery_page") == "loading":
     .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"]:has(.loading-wrap) {
         display:block !important;
         width:100% !important;
+    }
+    /* Remove any empty Streamlit placeholder panel below the loading artwork. */
+    .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"]:empty,
+    .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"] {
+        display:none !important;
+        border:0 !important;
+        background:transparent !important;
+        box-shadow:none !important;
     }
     .stApp:has(.loading-wrap) [data-testid="stMain"] .block-container {
         background:#FFFFFF !important;
