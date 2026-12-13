@@ -33,7 +33,7 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&family=Nunito:wght@400;500;600;700;800&display=swap');
 .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: #FFF9E9 !important; color: #292633; font-family: 'Nunito','Jua',sans-serif; }
 [data-testid="stHeader"] { background: rgba(255,249,233,.92) !important; }
 .block-container { max-width: 1180px; padding-top: 2rem; }
@@ -58,7 +58,7 @@ div.stButton > button[kind="primary"]:hover {
     background:#FFFFFF !important;
 }
 .onboarding-wrap { min-height:68vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:4rem 1rem 2rem; background:#FFFFFF; }
-.onboarding-title { font-family:'Nunito',sans-serif !important; font-size:clamp(4.7rem,10.8vw,8.2rem); line-height:1.25; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; font-weight:400; }
+.onboarding-title { font-family:'Gowun Dodum','Nunito',sans-serif !important; font-size:clamp(4.7rem,10.8vw,8.2rem); line-height:1.25; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; font-weight:400; }
 .onboarding-brand { font-family:'Jua','Nunito',sans-serif !important; background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; display:inline-block; }
 /* Keep the first slogan line at its original size; enlarge only the brand word. */
 .stApp:has(.onboarding-wrap) .onboarding-wrap h1.onboarding-title {
