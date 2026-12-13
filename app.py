@@ -297,18 +297,30 @@ if "active_catalogs" in st.session_state:
                         int(req["travelers"]),
                         secrets=st.secrets,
                         policy=policy,
+                        data_dir=str(data_dir),
                     )
                 st.session_state["round_trip_transport_result"] = result
+                stats = result.get("stats", {})
                 st.success(
                     f"조회 완료 · 가는 편 {len(result['outbound'])}개 · "
                     f"돌아오는 편 {len(result['inbound'])}개 · "
-                    f"노선 조회 {result['api_route_calls']}회"
+                    f"API 호출 {stats.get('api_calls', result.get('api_route_calls', 0))}회 · "
+                    f"캐시 적중 {stats.get('cache_hits', 0)}회"
                 )
             except Exception as exc:
                 st.error(f"교통편 검색 실패: {type(exc).__name__}: {exc}")
 
         transport_result = st.session_state.get("round_trip_transport_result")
         if transport_result and transport_result.get("destination_city") == catalogs["destination"]["city"]:
+            reference = transport_result.get("reference", {})
+            reference_rows = reference.get("outbound", []) + reference.get("inbound", [])
+            if reference_rows:
+                with st.expander("참고 운임 (실제 여행 날짜의 운행정보가 아님)"):
+                    st.warning("아래 정보는 오늘 날짜 기준 참고 운임입니다. 실제 여행 날짜에 운행하는 편이 아니므로 장바구니에 추가할 수 없습니다.")
+                    st.dataframe([
+                        {"방향": "가는 편" if x.get("direction")=="outbound" else "귀가 편", "출발": x.get("departure"), "도착": x.get("arrival"), "참고 출발시각": x.get("departure_time"), "참고 도착시각": x.get("arrival_time"), "1인 운임": x.get("price"), "참고 날짜": x.get("reference_date")}
+                        for x in reference_rows
+                    ], use_container_width=True, hide_index=True)
             for direction, label in [("outbound", "가는 편"), ("inbound", "돌아오는 편")]:
                 options = transport_result.get(direction, [])
                 st.markdown(f"### {label}")
