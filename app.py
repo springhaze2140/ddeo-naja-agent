@@ -543,8 +543,12 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
     """, unsafe_allow_html=True)
 
     title_prefix = destination_name
+    last_char = title_prefix[-1] if title_prefix else ""
+    has_final = bool(last_char and 0xAC00 <= ord(last_char) <= 0xD7A3 and (ord(last_char) - 0xAC00) % 28)
+    final_index = (ord(last_char) - 0xAC00) % 28 if has_final else 0
+    destination_particle = "로" if not has_final or final_index == 8 else "으로"
     st.markdown(
-        f'<h1 class="trip-title"><span style="color:#292633">{title_prefix}(으)로</span> '
+        f'<h1 class="trip-title"><span style="color:#292633">{title_prefix}{destination_particle}</span> '
         f'<span class="trip-rainbow">떠나자</span></h1>',
         unsafe_allow_html=True,
     )
@@ -704,30 +708,56 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         restaurant_names = sorted({x.get("restaurant_name", "") for x in food_rows if x.get("restaurant_name")})
         restaurant_query = st.text_input("음식점 검색", key="restaurant_search")
         cuisine_filter = st.selectbox("음식 종류", ["전체", "한식", "중식", "일식", "양식", "기타요식업"], key="restaurant_cuisine")
-        for idx, restaurant in enumerate(restaurant_names):
+        visible_restaurants = []
+        for restaurant in restaurant_names:
             rows = [x for x in food_rows if x.get("restaurant_name") == restaurant]
             if restaurant_query and restaurant_query.lower() not in restaurant.lower():
                 continue
             if cuisine_filter != "전체":
                 rows = [x for x in rows if x.get("cuisine_type") == cuisine_filter]
-            if not rows:
-                continue
-            with st.expander(restaurant, expanded=False):
-                for food in rows:
-                    left, right = st.columns([4, 1])
-                    with left:
-                        st.write(f'**{food["menu_name"]}** · {food["price"]:,}원 / 1인')
-                        st.caption(food.get("address", ""))
-                    with right:
-                        if st.button("담기", key=f'add_food_{food["id"]}'):
-                            add_or_update_cart_item(
-                                cart, f'{restaurant} - {food["menu_name"]}', "food",
-                                int(food["price"]), quantity=int(req["travelers"]),
-                                source=food.get("price_source", "등록 가격"),
-                                is_estimate=food.get("is_estimate", False),
-                                metadata=food, slot=f'food_{food["id"]}',
-                            )
-                            st.rerun()
+            if rows:
+                visible_restaurants.append(restaurant)
+
+        selected_restaurant = st.session_state.get("selected_restaurant_for_menu")
+        if selected_restaurant not in visible_restaurants:
+            selected_restaurant = None
+
+        st.markdown("#### 음식점")
+        restaurant_cols = st.columns(3)
+        for idx, restaurant in enumerate(visible_restaurants[:30]):
+            with restaurant_cols[idx % 3]:
+                if st.button(
+                    restaurant,
+                    key=f"restaurant_card_{idx}_{abs(hash(restaurant))}",
+                    use_container_width=True,
+                    type="primary" if selected_restaurant == restaurant else "secondary",
+                ):
+                    st.session_state["selected_restaurant_for_menu"] = restaurant
+                    st.rerun()
+
+        if selected_restaurant:
+            st.markdown(f"#### {selected_restaurant} 메뉴")
+            menu_rows = [x for x in food_rows if x.get("restaurant_name") == selected_restaurant]
+            if cuisine_filter != "전체":
+                menu_rows = [x for x in menu_rows if x.get("cuisine_type") == cuisine_filter]
+            for food in menu_rows:
+                left, middle, right = st.columns([4, 2, 1], vertical_alignment="center")
+                with left:
+                    st.write(f'**{food["menu_name"]}**')
+                with middle:
+                    st.write(f'{food["price"]:,}원 / 1인')
+                with right:
+                    if st.button("담기", key=f'add_food_{food["id"]}'):
+                        add_or_update_cart_item(
+                            cart, f'{selected_restaurant} - {food["menu_name"]}', "food",
+                            int(food["price"]), quantity=int(req["travelers"]),
+                            source=food.get("price_source", "등록 가격"),
+                            is_estimate=food.get("is_estimate", False),
+                            metadata=food, slot=f'food_{food["id"]}',
+                        )
+                        st.rerun()
+        elif visible_restaurants:
+            st.caption("음식점을 선택하면 메뉴와 가격을 확인할 수 있어요.")
 
     with tab_stays:
         stay_query = st.text_input("숙박시설 검색", key="stay_search")
