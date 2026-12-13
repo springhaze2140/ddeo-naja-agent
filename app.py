@@ -731,6 +731,29 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         background:linear-gradient(100deg,rgba(247,168,207,.13),rgba(198,168,245,.13),rgba(155,200,245,.13),rgba(155,221,187,.13)) !important;
     }
     div[data-testid="stTabs"] button {font-weight:800;}
+    /* Stateful exploration navigation styled like compact tabs. */
+    div[data-testid="stRadio"]:has(input[type="radio"]) {
+        margin:.35rem 0 1.1rem !important;
+    }
+    div[data-testid="stRadio"]:has(input[type="radio"]) > label {
+        display:none !important;
+    }
+    div[data-testid="stRadio"]:has(input[type="radio"]) [role="radiogroup"] {
+        display:flex !important;
+        flex-wrap:wrap !important;
+        gap:.45rem !important;
+    }
+    div[data-testid="stRadio"]:has(input[type="radio"]) label[data-baseweb="radio"] {
+        background:#FFFFFF !important;
+        border:1px solid #E9E3E9 !important;
+        border-radius:12px !important;
+        padding:.55rem 1rem !important;
+        min-height:2.7rem !important;
+    }
+    div[data-testid="stRadio"]:has(input[type="radio"]) label[data-baseweb="radio"]:has(input:checked) {
+        background:linear-gradient(100deg,rgba(247,168,207,.25),rgba(198,168,245,.25),rgba(155,200,245,.25),rgba(155,221,187,.25)) !important;
+        border:1.5px solid #B49AE8 !important;
+    }
     div.st-key-search_round_trip_transport button {
         border-radius:10px !important;
         min-height:2.8rem !important;
@@ -1154,11 +1177,17 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             st.rerun()
         st.stop()
 
-    tab_transport, tab_food, tab_stays, tab_attractions = st.tabs(
-        ["왕복 교통편", "식당/카페", "숙박", "관광지"]
+    # st.tabs는 위젯 조작 후 rerun 시 첫 탭으로 돌아가므로,
+    # 세션 상태를 유지하는 탐색 선택기로 바꿔 현재 탭을 보존합니다.
+    selected_explore_tab = st.radio(
+        "여행 탐색",
+        ["왕복 교통편", "식당/카페", "숙박", "관광지"],
+        horizontal=True,
+        key="travel_explore_tab",
+        label_visibility="collapsed",
     )
 
-    with tab_transport:
+    if selected_explore_tab == "왕복 교통편":
         if st.button("검색", key="search_round_trip_transport", type="primary"):
             try:
                 today_kst = __import__("datetime").datetime.now(ZoneInfo("Asia/Seoul")).date()
