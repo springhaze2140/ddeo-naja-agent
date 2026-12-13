@@ -92,3 +92,25 @@ The job:
 6. Generates separate destination-profile embeddings for city discovery.
 
 Important: this command makes external API calls and can incur API quota / OpenAI usage. Run it manually as an administrator, not during normal visitor page loads. Inspect `pipeline_report.json` and run `python -m compileall backend scripts` plus the test suite before publishing the refreshed dataset. Existing room and TAGO cache artifacts should be retained when their corresponding refresh source is unavailable; the CLI does not promise live availability or reservation prices.
+
+
+## Repository CSV path and TAGO schedule refresh
+
+The repository-root file `행정안전부_착한가격업소 현황_20260930.csv` is now the default input for the administrator CLI. From the repository root:
+
+```bash
+python -m scripts.refresh_travel_data
+```
+
+To additionally collect TAGO schedules for a specific round trip (which makes external API calls across the configured station/terminal pairs):
+
+```bash
+python -m scripts.refresh_travel_data \
+  --transport-departure-date 2026-12-20 \
+  --transport-return-date 2026-12-21 \
+  --transport-origin-city 서울
+```
+
+TAGO facility-index collection is enabled by default. Schedule collection is opt-in because its API volume depends on the number of station/terminal combinations and the requested dates. The collector follows the notebook's 0.2-second shared request throttle, three-worker limit, pagination, positive/empty cache TTLs, duplicate-request coalescing, and route-history index. When a requested future date has no schedules, today's schedules may be displayed separately as non-bookable reference fares; they are never mixed into actual travel-date options or cart selection.
+
+The CLI writes to `data/refreshed/` by default so the production ZIP is not overwritten automatically. Inspect the report, validate all datasets, then package and publish the refreshed data deliberately.
