@@ -681,14 +681,8 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
         st.session_state["selected_destination_id"] = selected_id
         st.session_state["selected_destination_name"] = direct_city
         st.session_state.pop("selected_destination_alternative", None)
-        for item in result.get("recommendations", []):
-            key = f"recommended_radio_{item['destination_id']}"
-            if key in st.session_state:
-                st.session_state[key] = None
-        for item in result.get("feasible_alternatives", []):
-            key = f"alternative_radio_{item['destination_id']}"
-            if key in st.session_state:
-                st.session_state[key] = None
+        # Do not mutate radio widget state after those widgets have been instantiated.
+        # The selected destination id above is the single source of truth for the next step.
         st.rerun()
 
     st.markdown('<div class="result-submit">', unsafe_allow_html=True)
