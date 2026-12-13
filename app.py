@@ -301,6 +301,7 @@ if "active_catalogs" in st.session_state:
                         int(req["travelers"]),
                         secrets=st.secrets,
                         policy=policy,
+                        max_route_pairs=6,
                     )
                 st.session_state["round_trip_transport_result"] = result
                 stats = result.get("stats", {})
@@ -324,6 +325,9 @@ if "active_catalogs" in st.session_state:
                         {"방향": "가는 편" if x.get("direction")=="outbound" else "귀가 편", "출발": x.get("departure"), "도착": x.get("arrival"), "참고 출발시각": x.get("departure_time"), "참고 도착시각": x.get("arrival_time"), "1인 운임": x.get("price"), "참고 날짜": x.get("reference_date")}
                         for x in reference_rows
                     ], use_container_width=True, hide_index=True)
+            if transport_result.get("errors"):
+                with st.expander(f"TAGO API 요청 오류 {len(transport_result['errors'])}건 확인"):
+                    st.dataframe(transport_result["errors"], use_container_width=True, hide_index=True)
             for direction, label in [("outbound", "가는 편"), ("inbound", "돌아오는 편")]:
                 options = transport_result.get(direction, [])
                 st.markdown(f"### {label}")
