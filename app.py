@@ -537,6 +537,14 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
     .item-card {background:#fff;border:1px solid #ECE7E0;border-radius:16px;padding:1rem 1.1rem;margin:.55rem 0;}
     .item-title {font-size:1.08rem;font-weight:800;color:#292633;margin-bottom:.25rem;}
     .item-detail {font-size:.9rem;color:#777181;}
+    div.st-key-selected-menu-panel {
+        background:#FFFFFF !important;
+        border:1px solid #EAE4DD !important;
+        border-radius:20px !important;
+        padding:1.2rem 1.35rem !important;
+        margin:.8rem 0 1rem !important;
+        box-shadow:0 8px 24px rgba(55,45,25,.07) !important;
+    }
     div[data-testid="stRadio"] label {font-weight:600;}
     /* Each radio option is presented as a compact selectable card. */
     div[data-testid="stRadio"] [role="radiogroup"] {gap:.45rem;}
@@ -782,7 +790,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.rerun()
 
         if selected_restaurant:
-            with st.container(border=True):
+            with st.container(key="selected-menu-panel", border=True):
                 st.markdown(f"#### {selected_restaurant} 메뉴")
                 menu_rows = [x for x in food_rows if x.get("restaurant_name") == selected_restaurant]
                 if cuisine_filter != "전체":
