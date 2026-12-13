@@ -17,6 +17,9 @@ def main():
     parser.add_argument("--skip-profiles",action="store_true",help="LLM Destination Profile 갱신 생략")
     parser.add_argument("--skip-embeddings",action="store_true",help="Embedding 및 ChromaDB 갱신 생략")
     parser.add_argument("--skip-tago-index",action="store_true",help="TAGO 역·터미널 인덱스 수집 생략")
+    parser.add_argument("--transport-departure-date", help="TAGO 운행정보 수집 출발일 YYYY-MM-DD")
+    parser.add_argument("--transport-return-date", help="TAGO 운행정보 수집 귀가일 YYYY-MM-DD")
+    parser.add_argument("--transport-origin-city", default="서울", help="TAGO 운행정보 수집 출발 도시")
     args=parser.parse_args()
     csv_path=Path(args.good_price_csv).expanduser().resolve()
     if not csv_path.is_file():
@@ -29,6 +32,9 @@ def main():
         collect_profiles=not args.skip_profiles,
         build_vectors=not args.skip_embeddings,
         collect_tago_index=not args.skip_tago_index,
+        transport_departure_date=args.transport_departure_date,
+        transport_return_date=args.transport_return_date,
+        transport_origin_city=args.transport_origin_city,
     )
     print(json.dumps(report,ensure_ascii=False,indent=2))
     if report.get("errors"):
