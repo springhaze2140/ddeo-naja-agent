@@ -85,11 +85,13 @@ if not st.session_state.get("onboarding_started", False):
     st.markdown("""
     <div class="onboarding-wrap">
       <h1 class="onboarding-title">문득 삶이 낯설어질 땐<br><span class="onboarding-brand">떠나자</span></h1>
-      <p class="onboarding-subtitle">예산에 맞춘 여행지 추천부터 실제 계획까지<br>나만의 국내 여행 준비</p>
     </div>
     """, unsafe_allow_html=True)
     _, center, _ = st.columns([1, 1.2, 1])
     with center:
+        logo_path = Path(__file__).resolve().parent / "움직이는 로고.gif"
+        if logo_path.is_file():
+            st.image(str(logo_path), width=220)
         if st.button("출발", type="primary", use_container_width=True, key="onboarding_start"):
             st.session_state["onboarding_started"] = True
             st.rerun()
