@@ -179,10 +179,31 @@ def _embedding_doc(place):
       place.get("address",""),place.get("overview","")]).strip()
 
 def _generate_profile(client, evidence):
-    prompt="""너는 국내 여행지 프로필 작성자다. 아래의 실제 관광 데이터만 근거로 도시의 여행 감성 프로필을 JSON으로 작성한다. 사실을 창작하지 말고 정보가 부족하면 빈 배열로 둔다. 형식: {\\"summary\\":문자열,\\"moods\\":[문자열],\\"highlights\\":[문자열],\\"best_for\\":[문자열],\\"cautions\\":[문자열]}"""
-    response=client.chat.completions.create(model=CHAT_MODEL,response_format={"type":"json_object"},
-      messages=[{"role":"system","content":prompt},{"role":"user","content":json.dumps(evidence,ensure_ascii=False)}])
-    return json.loads(response.choices[0].message.content or "{}")
+    prompt = """너는 20대 대학생을 위한 국내 여행 추천 서비스의 여행 지역 분석 전문가다.
+제공된 TourAPI 데이터만 근거로 지역 특성을 분석한다. 입력에 없는 관광지를 만들지 말고 가격·혼잡도·운영시간·예약 가능 여부를 추정하지 않는다. 정보가 부족하면 limitations에 기록한다.
+해당 지역에 적합한 여행 감성을 최대 4개 선정한다: 바다, 자연·힐링, 역사·문화, 맛집 탐방, 사진·감성, 체험·액티비티, 도시 여행, 조용한 휴식.
+다음 JSON만 반환한다: {"destination_id":"입력 ID","city":"입력 도시","summary":"200~400자 요약","moods":["감성"],"highlights":[{"id":"입력 관광지 ID","name":"관광지명","reason":"근거"}],"recommended_activities":["활동"],"food_characteristics":"먹거리 특성","shopping_characteristics":"쇼핑 특성","limitations":["한계"]}.
+highlights 최대 8개, recommended_activities 최대 5개. 관광지 ID는 반드시 attraction_catalog 안에서만 선택한다."""
+    response=client.chat.completions.create(model=CHAT_MODEL,response_format={"type":"json_object"},messages=[{"role":"system","content":prompt},{"role":"user","content":json.dumps(evidence,ensure_ascii=False)}])
+    profile=json.loads(response.choices[0].message.content or "{}")
+    required=["destination_id","city","summary","moods","highlights","recommended_activities","food_characteristics","shopping_characteristics","limitations"]
+    if any(k not in profile for k in required): raise RuntimeError("Destination Profile 필수 필드 누락")
+    if str(profile["destination_id"])!=str(evidence["destination_id"]) or profile["city"]!=evidence["city"]: raise RuntimeError("Destination Profile 지역 정보 불일치")
+    if not isinstance(profile["summary"],str) or not profile["summary"].strip(): raise RuntimeError("Destination Profile 요약 누락")
+    valid_moods=set(MOODS); profile["moods"]=list(dict.fromkeys(x for x in profile["moods"] if x in valid_moods))[:4]
+    attraction_index={str(x["id"]):x for x in evidence["attraction_catalog"]}; valid_details={str(x["id"]) for x in evidence["detailed_evidence"]}
+    highlights=[]; seen=set()
+    for item in profile["highlights"]:
+        if not isinstance(item,dict): continue
+        cid=str(item.get("id","")); reason=item.get("reason","")
+        if cid not in attraction_index or cid in seen or not isinstance(reason,str) or not reason.strip(): continue
+        original=attraction_index[cid]; highlights.append({"id":cid,"name":original["name"],"reason":reason,"evidence_level":"official_overview" if cid in valid_details else "basic_information"}); seen.add(cid)
+    profile["highlights"]=highlights[:8]
+    profile["recommended_activities"]=[x for x in profile["recommended_activities"] if isinstance(x,str) and x.strip()][:5]
+    profile["limitations"]=[x for x in profile["limitations"] if isinstance(x,str) and x.strip()]
+    if not profile["moods"] or not profile["highlights"]: raise RuntimeError("유효한 여행 감성 또는 대표 관광지 부족")
+    profile["province"]=evidence["province"]; profile["source"]="한국관광공사 TourAPI"; profile["detail_count"]=len(evidence["detailed_evidence"])
+    return profile
 
 def _process_good_price_csv(csv_path, data_dir):
     import pandas as pd
@@ -346,12 +367,30 @@ def collect_destination_rows(destination, existing, refresh):
                     if not merged[cid].get(k) and v: merged[cid][k]=v
     return list(merged.values())
 
-def build_city_evidence(destination,places):
-    from collections import Counter
-    counts=Counter(p["type"] for p in places)
-    recommendable=[p for p in places if p["recommendable"]]
-    return {"destination_id":destination["destination_id"],"province":destination["province"],
-      "city":destination["city"],"total_places":len(places),"type_counts":dict(counts),
-      "attractions":[{"contentid":p["contentid"],"name":p["name"],"type":p["type"],"category":p["category"],"address":p["address"],"overview":p["overview"][:500]} for p in recommendable if p["type"] in {"attraction","culture","leisure"}],
-      "food_places":[{"name":p["name"],"address":p["address"]} for p in places if p["type"]=="food"],
-      "shopping_places":[{"name":p["name"],"address":p["address"]} for p in places if p["type"]=="shopping"]}
+def build_city_evidence(destination, places):
+    """Build the same Destination Profile input contract as Colab Cells 112-122."""
+    from collections import Counter, defaultdict, deque
+    types=Counter(p["type"] for p in places)
+    attractions=[p for p in places if p["type"] in {"attraction","culture","leisure"} and p["recommendable"]]
+    food=[p for p in places if p["type"]=="food"]
+    shopping=[p for p in places if p["type"]=="shopping"]
+    low_patterns=[r"체육관",r"체육센터",r"축구장",r"축구공원",r"볼링장",r"스쿼시장",r"빙상장",r"헬스장",r"사우나",r"골프연습장"]
+    groups=defaultdict(list)
+    for p in attractions:
+        priority=0 if any(re.search(pattern,p["name"]) for pattern in low_patterns) else 1
+        p["profile_priority"]=priority
+        category=p.get("category") or p.get("type")
+        p["integrated_category"]=category
+        groups[category].append(p)
+    for group in groups.values(): group.sort(key=lambda x:(-x["profile_priority"],x["name"]))
+    queues={k:deque(v) for k,v in groups.items()}; samples=[]
+    while len(samples)<40 and queues:
+        for key in list(queues):
+            if queues[key]: samples.append(queues[key].popleft())
+            if not queues[key]: del queues[key]
+            if len(samples)>=40: break
+    attraction_catalog=[{"id":p["contentid"],"name":p["name"],"type":p["type"],"category":p["integrated_category"],"priority":p["profile_priority"]} for p in attractions]
+    food_catalog=[{"id":p["contentid"],"name":p["name"],"category":p["category"]} for p in food]
+    shopping_catalog=[{"id":p["contentid"],"name":p["name"],"category":p["category"]} for p in shopping]
+    details=[{"id":p["contentid"],"name":p["name"],"type":p["type"],"category":p["integrated_category"],"overview":p["overview"]} for p in samples if p["has_meaningful_overview"]]
+    return {"destination_id":destination["destination_id"],"province":destination["province"],"city":destination["city"],"type_counts":dict(types),"attraction_catalog":attraction_catalog,"food_catalog":food_catalog,"shopping_catalog":shopping_catalog,"detail_sample_ids":[p["contentid"] for p in samples],"detailed_evidence":details}
