@@ -58,3 +58,37 @@ The Colab `destination_profiles.json` is a cache wrapper containing
 - API credentials belong in Streamlit Secrets/environment variables, never
   in this ZIP or Git.
 - Do not commit the ZIP, ChromaDB files, raw source data, or user travel carts.
+
+
+## Administrator data refresh pipeline (Colab notebook migration)
+
+The notebook's collection steps are now available as an administrator CLI, not as a public Streamlit action. The pipeline reads credentials from environment variables / Streamlit Secrets and writes refreshed JSON, profile, embedding, and ChromaDB artifacts into the data directory.
+
+Required environment variables:
+- `TOUR_API_KEY`
+- `OPENAI_API_KEY`
+- `DDEONAJA_CHAT_MODEL` (defaults to the project chat model)
+- `DDEONAJA_EMBEDDING_MODEL` (defaults to `text-embedding-3-large`)
+
+Run from the repository root:
+
+```bash
+python -m scripts.refresh_travel_data --good-price-csv "/path/to/행정안전부_착한가격업소 현황.csv"
+```
+
+Optional flags:
+- `--data-dir /path/to/travel_data`
+- `--use-region-cache` (reuse existing regional TourAPI JSON)
+- `--skip-details`
+- `--skip-profiles`
+- `--skip-embeddings`
+
+The job:
+1. Converts the Ministry CSV into food and accommodation JSON records.
+2. Refreshes national legal-dong codes and the eight supported destination registry entries.
+3. Collects multi-subregion TourAPI place records, merges by content ID, fetches/caches common detail descriptions, and normalizes place records.
+4. Generates destination profile JSON from collected evidence, reusing profile cache entries when their evidence signature is unchanged.
+5. Generates incremental place embeddings and syncs the attraction ChromaDB collection.
+6. Generates separate destination-profile embeddings for city discovery.
+
+Important: this command makes external API calls and can incur API quota / OpenAI usage. Run it manually as an administrator, not during normal visitor page loads. Inspect `pipeline_report.json` and run `python -m compileall backend scripts` plus the test suite before publishing the refreshed dataset. Existing room and TAGO cache artifacts should be retained when their corresponding refresh source is unavailable; the CLI does not promise live availability or reservation prices.
