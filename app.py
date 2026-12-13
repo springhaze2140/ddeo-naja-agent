@@ -837,6 +837,43 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         margin:.6rem 0 !important;
         box-shadow:0 6px 18px rgba(55,45,25,.06) !important;
     }
+    /* Move card content clear of the selection indicator. */
+    div[class*="st-key-stay-card-"]:not([class*="select-overlay"]) > div:first-child,
+    div[class*="st-key-attraction-card-"]:not([class*="select-overlay"]) > div:first-child {
+        padding-left:2.1rem !important;
+    }
+    div[class*="st-key-stay-card-"]:not([class*="select-overlay"])::before,
+    div[class*="st-key-attraction-card-"]:not([class*="select-overlay"])::before {
+        left:1.05rem !important;
+        top:50% !important;
+        transform:translateY(-50%) !important;
+        width:1.05rem !important;
+        height:1.05rem !important;
+        box-sizing:border-box !important;
+    }
+    div[class*="st-key-add_stay_"] button,
+    div[class*="st-key-add_attraction_"] button {
+        width:auto !important;
+        min-width:0 !important;
+        min-height:2.35rem !important;
+        height:2.35rem !important;
+        padding:.35rem 1rem !important;
+        border:0 !important;
+        border-radius:10px !important;
+        background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
+        color:#292633 !important;
+        font-family:'Jua','Nunito',sans-serif !important;
+        font-size:.95rem !important;
+        font-weight:400 !important;
+        box-shadow:0 4px 12px rgba(160,125,185,.16) !important;
+    }
+    div[class*="st-key-add_stay_"] button *,
+    div[class*="st-key-add_attraction_"] button * {
+        color:#292633 !important;
+        font-family:'Jua','Nunito',sans-serif !important;
+        font-size:.95rem !important;
+        font-weight:400 !important;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -966,7 +1003,10 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         transport_result = st.session_state.get("round_trip_transport_result")
         if transport_result and transport_result.get("destination_city") == destination_name:
             for direction, heading in [("outbound", "가는 편"), ("inbound", "돌아오는 편")]:
-                options = transport_result.get(direction, [])
+                options = sorted(
+                    transport_result.get(direction, []),
+                    key=lambda row: str(row.get("departure_time", "")),
+                )
                 with st.container(key=f"transport-panel-{direction}", border=True):
                     st.markdown(f"#### {heading}")
                     if not options:
