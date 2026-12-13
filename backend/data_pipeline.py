@@ -265,7 +265,7 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
     save_json_atomic(data_dir/"destination_registry.json",registry)
     region_dir=data_dir/"regions"; region_dir.mkdir(exist_ok=True)
     detail_cache=_json(data_dir/"tour_detail_cache.json",{})
-    all_places=[]; evidence_inputs=[]
+    all_places=[]; evidence_inputs=[]; regional_raw={}
 
     for destination in registry:
         did=destination["destination_id"]; path=region_dir/f"{did}_tour_data.json"
@@ -273,6 +273,7 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
             old=_json(path,[]) if path.exists() else []
             rows=collect_destination_rows(destination, old, refresh_regions)
             save_json_atomic(path,rows)
+            regional_raw[did]=rows
             normalized=[]
             for row in rows:
                 type_id=str(row.get("contenttypeid",""))
@@ -292,6 +293,16 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
         except Exception as exc:
             report["errors"].append({"city":destination["city"],"stage":"tour_collection","error":str(exc)})
             if not path.exists(): raise
+
+    try:
+        from .room_pipeline import refresh_room_records
+        room_records, room_errors = refresh_room_records(data_dir, registry, regional_raw, sample_size=20)
+        report["room_records"] = {did:len(rows) for did,rows in room_records.items()}
+        report["room_errors"] = room_errors
+    except Exception as exc:
+        report["errors"].append({"stage":"TourAPI room details","error":str(exc)})
+        if not (data_dir/"regional_room_records.json").exists():
+            raise
 
     # Destination Profile and input evidence, retaining old profile cache on failure.
     old_profiles=_json(data_dir/"destination_profiles.json",{})
