@@ -284,7 +284,9 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
             report["transport_index_errors"] = transport_errors
         except Exception as exc:
             report["errors"].append({"stage":"TAGO facility index","error":str(exc)})
-            if not (data_dir/"city_transport_index.json").exists(): raise
+            transport_index = _json(data_dir/"city_transport_index.json", {})
+            if not transport_index:
+                raise
     else:
         transport_index = _json(data_dir/"city_transport_index.json", {})
 
