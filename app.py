@@ -103,7 +103,20 @@ inventory = data_inventory(data_dir)
 st.markdown("""
 <style>
 .setup-page { max-width: 900px; margin: 0 auto; padding: 1.4rem .4rem 2.5rem; }
-.setup-page div[data-testid="stForm"] { background:#FFFFFF; border:1px solid #F1EBDD; border-radius:26px; padding:2rem 2.1rem; box-shadow:0 10px 30px rgba(110,90,50,.055); }
+/* Streamlit form is a separate DOM block, not nested inside the decorative setup-page HTML. */
+div[data-testid="stForm"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #EFE8D8 !important;
+    border-radius: 26px !important;
+    padding: 2rem 2.1rem !important;
+    box-shadow: 0 12px 32px rgba(70, 55, 25, 0.12) !important;
+    overflow: visible !important;
+}
+div[data-testid="stForm"] > form {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+}
 .setup-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.2rem,4.6vw,3.35rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:0 0 .55rem; }
 .setup-rainbow { background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
 .setup-description { text-align:center; color:#777181; font-size:1.05rem; font-weight:600; margin:0 0 2.3rem; }
