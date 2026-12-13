@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 import streamlit as st
 
@@ -19,6 +19,7 @@ from backend.knapsack import build_food_knapsack_candidates, solve_01_knapsack
 from backend.rag import open_tour_collection, search_tour_places, rerank_tour_places
 from backend.route_planner import optimize_selected_attractions
 from backend.config import get_secret
+from backend.discovery import discover
 from backend.graph import optimize_visit_order, build_itinerary
 from components.odsay_web_component import odsay_web_route_component
 
@@ -92,12 +93,7 @@ else:
         st.write("ZIP 파일 존재:", bundled_data.get("archive_exists"))
 
 with st.container(border=True):
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        destination_label = st.selectbox(
-            "여행 지역",
-            ["강릉", "속초", "춘천", "전주", "경주", "여수", "군산", "통영"],
-        )
+    c2, c3 = st.columns(2)
     with c2:
         travelers = st.number_input("여행 인원", min_value=1, max_value=12, value=2)
     with c3:
@@ -119,7 +115,7 @@ with st.container(border=True):
     with d1:
         start_date = st.date_input("출발일", value=date.today())
     with d2:
-        end_date = st.date_input("귀가일", value=date.today())
+        end_date = st.date_input("귀가일", value=date.today() + timedelta(days=1))
 
     interests = st.multiselect(
         "여행 취향",
@@ -127,10 +123,48 @@ with st.container(border=True):
         default=["자연·힐링", "맛집 탐방"],
     )
 
+    custom_preference = st.text_area("어떤 여행을 꿈꾸나요?", placeholder="예: 혼자 조용히 바다를 보며 걷고 싶어요")
+    preference = ", ".join(interests) + " " + custom_preference
+    discovery_signature = (origin_city, start_date.isoformat(), end_date.isoformat(), int(travelers), int(budget), preference)
+    if st.button("내 예산과 감성에 맞는 도시 추천", type="primary"):
+        st.session_state.pop("discovery_results", None)
+        try:
+            with st.spinner("도시 프로필과 예상 여행비를 비교하고 있어요..."):
+                recommendations = discover(data_dir, preference.strip() or "국내 여행", int(budget), {"departure_date": start_date.isoformat(), "return_date": end_date.isoformat(), "travelers": int(travelers)}, origin_city)
+            st.session_state["discovery_results"] = recommendations
+            st.session_state["discovery_signature"] = discovery_signature
+        except Exception as exc:
+            st.error(f"도시 추천 실패: {type(exc).__name__}: {exc}")
+    if st.session_state.get("discovery_signature") == discovery_signature:
+        st.caption("등록 메뉴·비성수기 객실 요금 및 과거 TAGO 운임 기반 참고 추정입니다. 입장료와 현지 이동비는 제외되며 실제 예약 가능 여부는 확인하지 않습니다.")
+        for candidate in st.session_state.get("discovery_results", []):
+            with st.container(border=True):
+                st.markdown("**" + candidate["city"] + "**")
+                st.write(candidate["profile"].get("summary", ""))
+                st.caption("감성: " + ", ".join(candidate["profile"].get("moods", [])))
+                st.caption("코사인 유사도: {:.3f}".format(candidate["similarity"]))
+                for label, field in [("식비","food"),("숙박비","stay"),("왕복 교통비","transport")]:
+                    value = candidate[field]
+                    st.write(label + ": " + (f"{value:,}원" if value is not None else "미확보"))
+                total = candidate["total"]
+                if total is None:
+                    st.warning("일부 비용 미확보 · 예산 적합 여부 확인 필요")
+                elif total <= budget:
+                    st.success(f"참고 예상 비용 {total:,}원 · 예산 범위 내 추정")
+                else:
+                    st.warning(f"참고 예상 비용 {total:,}원 · 예산 {total-budget:,}원 초과")
+                if st.button(candidate["city"] + " 선택", key="discover_pick_" + candidate["id"]):
+                    st.session_state["destination_choice"] = candidate["city"]
+    elif st.session_state.get("discovery_results"):
+        st.info("여행 조건이 바뀌었어요. 도시 추천을 다시 실행해 주세요.")
+    city_options = [r["city"] for r in load_destination_registry(data_dir)] if (data_dir / "destination_registry.json").exists() else ["강릉시"]
+    destination_label = st.selectbox("여행할 도시 선택 (직접 선택도 가능)", city_options, key="destination_choice")
     if st.button("여행 계획 시작하기", type="primary", use_container_width=True):
         if end_date <= start_date:
             st.error("귀가일은 출발일보다 뒤여야 합니다.")
         else:
+            for state_key in ("active_catalogs", "active_destination_id", "active_destination", "travel_cart", "route_result", "route_destination", "round_trip_transport_result", "final_trip_schedule", "final_trip_schedule_destination", "rag_recommendations"):
+                st.session_state.pop(state_key, None)
             st.session_state["trip_request"] = {
                 "destination": destination_label,
                 "origin_city": origin_city,
