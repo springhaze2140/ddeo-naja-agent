@@ -51,6 +51,29 @@ div.stButton > button[kind="primary"]:hover {
     border: 0; filter: saturate(1.08); transform: translateY(-1px);
 }
 .caption-soft { color: #777789; font-size: .9rem; }
+/* Travel exploration segmented slide menu */
+.stApp [data-testid="stSegmentedControl"] {
+    background:#FFF9E9 !important;
+    border:1px solid #F0E7D4 !important;
+    border-radius:16px !important;
+    padding:5px !important;
+    gap:4px !important;
+}
+.stApp [data-testid="stSegmentedControl"] button {
+    border:0 !important;
+    border-radius:12px !important;
+    color:#51485A !important;
+    background:transparent !important;
+    font-family:'Gowun Dodum','Nunito',sans-serif !important;
+    font-size:1rem !important;
+    min-height:2.8rem !important;
+}
+.stApp [data-testid="stSegmentedControl"] button[aria-pressed="true"] {
+    background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
+    color:#292633 !important;
+    box-shadow:0 2px 8px rgba(190,160,220,.18) !important;
+}
+
 /* Global palette inversion: white page canvas with soft-yellow content cards. */
 body .stApp div[data-testid="stForm"],
 body .stApp div[data-testid="stForm"] > form,
@@ -1340,14 +1363,15 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             st.rerun()
         st.stop()
 
-    # st.tabs는 위젯 조작 후 rerun 시 첫 탭으로 돌아가므로,
-    # 세션 상태를 유지하는 탐색 선택기로 바꿔 현재 탭을 보존합니다.
-    selected_explore_tab = st.radio(
+    # Segmented navigation: tab-like slide menu that preserves selection on rerun.
+    selected_explore_tab = st.segmented_control(
         "여행 탐색",
-        ["왕복 교통편", "식당/카페", "숙박", "관광지"],
-        horizontal=True,
+        ["왕복 교통편", "숙박", "식당/카페", "관광지"],
         key="travel_explore_tab",
         label_visibility="collapsed",
+        selection_mode="single",
+        default="왕복 교통편",
+        width="stretch",
     )
 
     if selected_explore_tab == "왕복 교통편":
