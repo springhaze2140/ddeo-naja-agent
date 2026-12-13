@@ -565,17 +565,33 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
     }
     /* 교통편 선택 목록: 큰 글씨와 표 형태의 행 */
     div[data-testid="stRadio"] label[data-baseweb="radio"] {
-        font-size:1.04rem !important;
-        line-height:1.55 !important;
-        padding:.95rem 1rem !important;
-        min-height:3.8rem !important;
-        border-radius:12px !important;
+        box-sizing:border-box !important;
+        width:100% !important;
+        min-height:3.15rem !important;
+        height:3.15rem !important;
+        padding:.35rem .75rem !important;
+        margin:0 !important;
+        border-radius:10px !important;
+        display:flex !important;
+        align-items:center !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > div:last-child {
+        font-family:ui-monospace,Consolas,monospace !important;
+        font-size:.92rem !important;
+        line-height:1.2 !important;
+        white-space:pre !important;
+        letter-spacing:-.035em !important;
+        overflow:hidden !important;
     }
     div[data-testid="stRadio"] label[data-baseweb="radio"] * {
-        font-size:1.04rem !important;
-        line-height:1.55 !important;
+        font-size:.92rem !important;
+        line-height:1.2 !important;
     }
-    div[data-testid="stRadio"] [role="radiogroup"] {gap:.35rem !important;}
+    div[data-testid="stRadio"] [role="radiogroup"] {
+        display:flex !important;
+        flex-direction:column !important;
+        gap:.3rem !important;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -710,11 +726,31 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.caption("조회된 교통편이 없습니다.")
                     continue
 
-                # 표 머리글과 동일한 순서로 각 운행편을 한 줄에 표시합니다.
-                header_cols = st.columns([1.0, 2.8, 1.25, 1.15])
-                for col, label in zip(header_cols, ["출발 시간", "출발 → 도착", "열차 종류", "총 가격"]):
-                    with col:
-                        st.markdown(f"**{label}**")
+                # 헤더와 선택 행을 같은 고정폭 글꼴/열 너비로 맞춥니다.
+                import unicodedata
+
+                def display_width(value):
+                    return sum(2 if unicodedata.east_asian_width(ch) in ("F", "W", "A") else 1 for ch in str(value))
+
+                def fit_cell(value, width):
+                    value = str(value)
+                    while value and display_width(value) > width:
+                        value = value[:-1]
+                    return value + (" " * max(0, width - display_width(value)))
+
+                table_widths = (10, 27, 15, 13)
+                header_text = (
+                    fit_cell("출발 시간", table_widths[0]) + " │ " +
+                    fit_cell("출발지 → 도착지", table_widths[1]) + " │ " +
+                    fit_cell("열차 종류", table_widths[2]) + " │ " +
+                    fit_cell("총 가격", table_widths[3])
+                )
+                st.markdown(
+                    f'<div style="font-family:ui-monospace,Consolas,monospace;'
+                    f'font-size:.92rem;font-weight:800;white-space:pre;'
+                    f'padding:.4rem .8rem;color:#514B59;overflow:hidden">{header_text}</div>',
+                    unsafe_allow_html=True,
+                )
 
                 def transport_label(i, rows=options):
                     row = rows[i]
@@ -722,11 +758,14 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     route = f'{row.get("departure", "")} → {row.get("arrival", "")}'
                     train_type = f'{row.get("type", "")} {row.get("grade", "")}'.strip()
                     return (
-                        f'{departure_time}　│　{route}　│　'
-                        f'{train_type}　│　{int(row.get("total_price", 0)):,}원'
+                        fit_cell(departure_time, table_widths[0]) + " │ " +
+                        fit_cell(route, table_widths[1]) + " │ " +
+                        fit_cell(train_type, table_widths[2]) + " │ " +
+                        fit_cell(f'{int(row.get("total_price", 0)):,}원', table_widths[3])
                     )
 
-                with st.container(height=570, border=False):
+                # 7개 행이 보이는 높이로 제한하고, 나머지는 이 영역 안에서 스크롤합니다.
+                with st.container(height=430, border=False):
                     selected_idx = st.radio(
                         f"{heading} 선택",
                         options=list(range(len(options))),
