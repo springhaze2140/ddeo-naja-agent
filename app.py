@@ -89,16 +89,16 @@ if not st.session_state.get("onboarding_started", False):
     """, unsafe_allow_html=True)
     _, center, _ = st.columns([1, 1.2, 1])
     with center:
+        st.markdown(
+            '<p class="onboarding-subtitle" style="text-align:center;margin:0 0 0.8rem;">'
+            '예산에 맞춘 여행지 추천부터 실제 계획까지<br>나만의 국내 여행 준비</p>',
+            unsafe_allow_html=True,
+        )
         # Render the GIF with a native HTML img tag. st.image displays only
         # the first frame of animated GIFs in Streamlit.
         st.markdown(
             '<img src="https://raw.githubusercontent.com/springhaze2140/ddeo-naja-agent/main/%EC%9B%80%EC%A7%81%EC%9D%B4%EB%8A%94%20%EB%A1%9C%EA%B3%A0.gif" '
             'alt="떠나자 움직이는 로고" style="display:block;width:220px;max-width:60vw;height:auto;margin:0 auto 0.8rem;">',
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            '<p class="onboarding-subtitle" style="text-align:center;margin:0 0 0.8rem;">'
-            '예산에 맞춘 여행지 추천부터 실제 계획까지<br>나만의 국내 여행 준비</p>',
             unsafe_allow_html=True,
         )
         if st.button("출발", type="primary", use_container_width=True, key="onboarding_start"):
