@@ -586,28 +586,37 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
     div[class*="st-key-attraction-card-select-overlay-"] {
         position:absolute !important;
         inset:0 !important;
+        width:100% !important;
+        height:100% !important;
         z-index:5 !important;
         margin:0 !important;
+        padding:0 !important;
+        pointer-events:none !important;
     }
     div[class*="st-key-stay-card-select-overlay-"] button,
     div[class*="st-key-attraction-card-select-overlay-"] button {
         position:absolute !important;
         inset:0 !important;
+        display:block !important;
         width:100% !important;
         height:100% !important;
         min-height:100% !important;
-        opacity:0 !important;
+        opacity:0.001 !important;
         cursor:pointer !important;
         padding:0 !important;
+        margin:0 !important;
         border:0 !important;
+        background:transparent !important;
+        box-shadow:none !important;
+        pointer-events:auto !important;
     }
     div[class*="st-key-add_stay_"],
     div[class*="st-key-add_attraction_"] {
         position:relative !important;
         z-index:10 !important;
     }
-    div[class*="st-key-stay-card-"] button[kind],
-    div[class*="st-key-attraction-card-"] button[kind] {
+    div[class*="st-key-stay-card-"]:not([class*="select-overlay"]) button[kind],
+    div[class*="st-key-attraction-card-"]:not([class*="select-overlay"]) button[kind] {
         width:100% !important;
         min-height:5rem !important;
         height:auto !important;
@@ -956,7 +965,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                         )
 
                     header = (
-                        fit_cell("출발 시간", widths[0]) + " │ " +
+                        fit_cell("시각", widths[0]) + " │ " +
                         fit_cell("출발지 → 도착지", widths[1]) + " │ " +
                         fit_cell("열차 종류", widths[2]) + " │ " +
                         fit_cell("총 가격", widths[3])
