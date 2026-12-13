@@ -843,11 +843,15 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                         selected_idx = st.radio(
                             f"{heading} 선택",
                             options=list(range(len(options))),
+                            index=0,
                             format_func=lambda i, rows=options: format_transport_row(rows[i]),
-                            key=f"selected_transport_card_{direction}",
+                            key=f"selected_transport_card_v2_{direction}",
                             label_visibility="collapsed",
                         )
 
+                # 세션 상태에 이전 선택값이 남아 있더라도 유효한 인덱스로 보정합니다.
+                if not isinstance(selected_idx, int) or not (0 <= selected_idx < len(options)):
+                    selected_idx = 0
                 option = options[selected_idx]
                 detail_cols = st.columns(4)
                 detail_values = [
