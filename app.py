@@ -545,6 +545,37 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         margin:.8rem 0 1rem !important;
         box-shadow:0 8px 24px rgba(55,45,25,.07) !important;
     }
+    div[class*="st-key-attraction-card-"] {
+        background:#FFFFFF !important;
+        border:1px solid #EAE4DD !important;
+        border-radius:18px !important;
+        padding:1rem 1.1rem !important;
+        margin:.6rem 0 !important;
+        box-shadow:0 6px 18px rgba(55,45,25,.06) !important;
+    }
+    div[class*="st-key-attraction-card-"] [data-testid="stRadio"] {
+        display:flex !important;
+        align-items:center !important;
+        justify-content:center !important;
+        min-height:100% !important;
+    }
+    div[class*="st-key-attraction-card-"] [data-testid="stRadio"] label[data-baseweb="radio"] {
+        padding:.4rem !important;
+    }
+    .attraction-card-title {
+        font-size:1.3rem !important;
+        line-height:1.45 !important;
+        font-weight:800 !important;
+        color:#292633 !important;
+        margin:0 0 .25rem !important;
+    }
+    .attraction-card-image img {
+        width:100% !important;
+        max-width:120px !important;
+        height:100px !important;
+        object-fit:cover !important;
+        border-radius:12px !important;
+    }
     div[class*="st-key-stay-card-"] {
         background:#FFFFFF !important;
         border:1px solid #EAE4DD !important;
@@ -940,22 +971,32 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             "전체", "전체", "전체", False, False,
         )
         for place in found[:40]:
-            with st.container(border=True):
-                left, right = st.columns([5, 1], vertical_alignment="center")
-                with left:
-                    st.markdown(f'**{place["name"]}**')
-                    st.caption(f'{place.get("category","관광지")} · {place.get("address","")}')
-                    if place.get("image_url"):
-                        st.image(place["image_url"], use_container_width=True)
-                    if place.get("overview"):
-                        st.write(place["overview"])
-                with right:
+            with st.container(key=f"attraction-card-{place['id']}", border=True):
+                radio_col, image_col, detail_col, action_col = st.columns(
+                    [0.55, 1.25, 5.2, 1.0], vertical_alignment="center"
+                )
+                with radio_col:
                     selected = st.radio(
-                        f'{place["name"]} 선택', [str(place["id"])], index=None,
-                        format_func=lambda _: "선택", key=f'attraction_radio_{place["id"]}',
+                        f'{place["name"]} 선택',
+                        [str(place["id"])],
+                        index=None,
+                        format_func=lambda _: "",
+                        key=f'attraction_radio_{place["id"]}',
                         label_visibility="collapsed",
                     )
-                    if selected and st.button("담기", key=f'add_attraction_{place["id"]}'):
+                with image_col:
+                    if place.get("image_url"):
+                        st.image(place["image_url"], width=120)
+                with detail_col:
+                    st.markdown(
+                        f'<div class="attraction-card-title">{place["name"]}</div>',
+                        unsafe_allow_html=True,
+                    )
+                    st.caption(f'{place.get("category","관광지")} · {place.get("address","")}')
+                    if place.get("overview"):
+                        st.write(place["overview"])
+                with action_col:
+                    if selected and st.button("담기", key=f'add_attraction_{place["id"]}', use_container_width=True):
                         add_or_update_cart_item(
                             cart, place["name"], "attraction", 0, quantity=1,
                             source=place.get("source", "TourAPI"), is_estimate=True,
