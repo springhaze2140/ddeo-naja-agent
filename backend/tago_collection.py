@@ -4,6 +4,7 @@ Ported from final Colab notebook Cells 154-168 and 159-165.
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, time as clock_time
+from zoneinfo import ZoneInfo
 from itertools import product
 from pathlib import Path
 from threading import Lock
@@ -173,7 +174,7 @@ def filter_options(options,conditions,direction,now=None):
     policy={**TIME_POLICY,**conditions.get("transport_policy",{})}
     earliest=clock_time.fromisoformat(policy["earliest_departure" if direction=="outbound" else "earliest_return_departure"])
     latest=clock_time.fromisoformat(policy["latest_destination_arrival" if direction=="outbound" else "latest_home_arrival"])
-    current=now or datetime.now()
+    current=now or datetime.now(ZoneInfo('Asia/Seoul')).replace(tzinfo=None)
     results=[]; seen=set()
     for option in options:
         if option.get("is_reference") or not option.get("usable_for_booking",True): continue
