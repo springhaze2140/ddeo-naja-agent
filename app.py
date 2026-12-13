@@ -211,17 +211,7 @@ if submitted:
     if end_date < start_date:
         st.error("귀가일은 출발일보다 빠를 수 없습니다.")
     else:
-        st.session_state["trip_request"] = {
-            "origin_city": origin_city,
-            "travelers": int(travelers),
-            "budget": int(budget),
-            "departure_date": start_date.isoformat(),
-            "return_date": end_date.isoformat(),
-            "interests": selected_moods,
-            "custom_preference": custom_preference.strip(),
-            "meal_count": int(meal_count),
-        }
-        st.session_state["discovery_request"] = {
+        request = {
             "departure_city": origin_city,
             "departure_date": start_date.isoformat(),
             "return_date": end_date.isoformat(),
@@ -230,10 +220,149 @@ if submitted:
             "selected_moods": selected_moods,
             "custom_preference": custom_preference.strip(),
         }
-        st.session_state["discovery_result"] = None
-        st.success("여행 조건을 저장했어요. 다음 단계에서 맞춤 여행지를 추천해 드릴게요.")
+        st.session_state["trip_request"] = {
+            "origin_city": origin_city, "travelers": int(travelers), "budget": int(budget),
+            "departure_date": start_date.isoformat(), "return_date": end_date.isoformat(),
+            "interests": selected_moods, "custom_preference": custom_preference.strip(),
+            "meal_count": int(meal_count),
+        }
+        st.session_state["discovery_request"] = request
+        st.session_state.pop("discovery_result", None)
+        st.session_state.pop("discovery_explanation", None)
+        try:
+            with st.spinner("🌈"):
+                result = discover(data_dir, request, meal_count=int(meal_count))
+                st.session_state["discovery_result"] = result
+                try:
+                    explanation = generate_recommendation_explanation(result)
+                    st.session_state["discovery_explanation"] = explanation
+                except Exception:
+                    st.session_state["discovery_explanation"] = None
+            st.session_state["show_destination_results"] = True
+            st.rerun()
+        except Exception as exc:
+            st.error(f"여행지를 추천하지 못했어요: {type(exc).__name__}: {exc}")
 
-# This screen ends after collecting the discovery conditions.
+# STEP 2 · 추천 여행지 선택
+if st.session_state.get("show_destination_results") and st.session_state.get("discovery_result"):
+    result = st.session_state["discovery_result"]
+    explanation = st.session_state.get("discovery_explanation") or {}
+    st.markdown("""
+    <style>
+    .result-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.1rem,4.5vw,3.2rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:.2rem 0 .5rem; }
+    .result-subtitle { text-align:center; color:#777181; margin:0 0 1.6rem; }
+    .result-rainbow { background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; font-family:'Jua',sans-serif; }
+    .destination-card { background:#FFFFFF; border:1px solid #F0E8D9; border-radius:22px; padding:1.15rem 1.35rem; margin:.7rem 0; box-shadow:0 8px 24px rgba(70,55,25,.07); }
+    .destination-name { font-size:1.45rem; font-weight:800; color:#292633; margin:0 0 .35rem; }
+    .destination-summary { font-size:1rem; color:#6E6876; line-height:1.55; margin:.1rem 0 .8rem; }
+    .destination-cost { border:2px solid transparent; border-radius:15px; background:linear-gradient(#fff,#fff) padding-box,linear-gradient(100deg,#F7A8CF,#C6A8F5,#9BC8F5,#9BDDBB) border-box; padding:.7rem 1rem; font-size:1.2rem; font-weight:800; color:#292633; margin:.45rem 0; }
+    .alternative-title { font-size:1.55rem; font-weight:800; color:#292633; margin:2rem 0 .8rem; }
+    .small-cost { font-size:1.05rem; font-weight:700; color:#5E5867; }
+    div[data-testid="stExpander"] { background:#FFFFFF; border:1px solid #F0E8D9; border-radius:14px; }
+    .result-submit div[data-testid="stButton"] button { width:100%; min-height:4.8rem; border:0; border-radius:18px; background:linear-gradient(100deg,#F7A8CF,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB); color:#292633; font-family:'Jua',sans-serif; font-size:2rem; font-weight:400; box-shadow:0 9px 24px rgba(160,125,185,.25); }
+    </style>
+    <h1 class="result-title">추천 여행지로 <span class="result-rainbow">떠나자</span></h1>
+    """, unsafe_allow_html=True)
+
+    registry = load_destination_registry(data_dir)
+    registry_by_id = {str(x["destination_id"]): x for x in registry}
+    def destination_image(destination_id):
+        path = data_dir / f"{destination_id}_places.json"
+        if not path.exists():
+            return None
+        try:
+            places = load_json(path, default=[])
+            return next((x.get("image_url") for x in places if x.get("image_url") and x.get("type") in {"attraction","culture","leisure"}), None)
+        except Exception:
+            return None
+    def cost_detail(candidate, adjusted=False):
+        details = candidate.get("cost_details", {})
+        if adjusted:
+            return
+        rows = [
+            ("식비", details.get("food_cost")),
+            ("숙박비", details.get("stay_cost")),
+            ("교통비", details.get("transport_cost")),
+            ("남은 예산", candidate.get("remaining_budget")),
+        ]
+        for label, value in rows:
+            st.write(f"**{label}** · " + (f"{int(value):,}원" if value is not None else "정보 없음"))
+
+    recommended = result.get("recommendations", [])[:3]
+    st.markdown(" ")
+    if recommended:
+        for idx, candidate in enumerate(recommended):
+            did = str(candidate["destination_id"])
+            registry_item = registry_by_id.get(did, {})
+            with st.container():
+                left, right = st.columns([.07,.93])
+                with left:
+                    st.radio("추천 여행지 선택", ["선택"], key=f"recommended_radio_{did}", label_visibility="collapsed")
+                with right:
+                    st.markdown('<div class="destination-card">', unsafe_allow_html=True)
+                    st.markdown(f'<div class="destination-name">{candidate["city"]}</div>', unsafe_allow_html=True)
+                    summary = candidate.get("reason") or candidate.get("summary") or registry_item.get("city","")
+                    st.markdown(f'<div class="destination-summary">{summary}</div>', unsafe_allow_html=True)
+                    photo = destination_image(did)
+                    if photo:
+                        st.image(photo, use_container_width=True)
+                    total = candidate.get("total_cost")
+                    st.markdown(f'<div class="destination-cost">예상 총비용 · {f"{int(total):,}원" if total is not None else "정보 부족"}</div>', unsafe_allow_html=True)
+                    with st.expander("비용 자세히 보기"):
+                        cost_detail(candidate)
+                    st.markdown('</div>', unsafe_allow_html=True)
+                    if st.button("이 여행지 선택", key=f"pick_recommended_{did}", use_container_width=True):
+                        st.session_state["selected_destination_id"] = did
+                        st.session_state["selected_destination_name"] = candidate["city"]
+                        st.rerun()
+    else:
+        st.info("현재 예산 조건에 맞는 추천 여행지가 없어요.")
+
+    alternatives = result.get("feasible_alternatives", [])[:3]
+    if alternatives:
+        st.markdown('<div class="alternative-title">비용을 조정하면 떠날 수 있는 여행지</div>', unsafe_allow_html=True)
+        for candidate in alternatives:
+            did = str(candidate["destination_id"])
+            with st.container():
+                left, right = st.columns([.07,.93])
+                with left:
+                    st.radio("절약 대안 여행지 선택", ["선택"], key=f"alternative_radio_{did}", label_visibility="collapsed")
+                with right:
+                    st.markdown('<div class="destination-card">', unsafe_allow_html=True)
+                    st.markdown(f'<div class="destination-name">{candidate["city"]}</div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="small-cost">예상 비용 · {int(candidate["adjusted_cost"]):,}원</div>', unsafe_allow_html=True)
+                    st.markdown('</div>', unsafe_allow_html=True)
+                    if st.button("이 여행지 선택", key=f"pick_alternative_{did}", use_container_width=True):
+                        st.session_state["selected_destination_id"] = did
+                        st.session_state["selected_destination_name"] = candidate["city"]
+                        st.session_state["selected_destination_alternative"] = candidate
+                        st.rerun()
+
+    st.markdown('<div class="alternative-title">여행지 직접 선택</div>', unsafe_allow_html=True)
+    city_options = [x.get("city","") for x in registry]
+    direct_city = st.selectbox("여행 지역", city_options, label_visibility="collapsed", key="direct_destination_choice")
+    direct_item = next((x for x in registry if x.get("city")==direct_city), None)
+    if direct_item and st.button("직접 선택한 여행지로 계속", key="pick_direct_destination", use_container_width=True):
+        st.session_state["selected_destination_id"] = str(direct_item["destination_id"])
+        st.session_state["selected_destination_name"] = direct_city
+        st.rerun()
+
+    st.markdown('<div class="result-submit">', unsafe_allow_html=True)
+    if st.button("떠나자", type="primary", use_container_width=True, key="continue_from_destination_results"):
+        selected_id = st.session_state.get("selected_destination_id")
+        if not selected_id:
+            st.warning("먼저 여행지를 선택해 주세요.")
+        else:
+            st.session_state["trip_request"]["destination_id"] = selected_id
+            st.session_state["trip_request"]["destination"] = st.session_state["selected_destination_name"]
+            st.session_state["destination_choice"] = st.session_state["selected_destination_name"]
+            st.session_state["destination_confirmed"] = True
+            st.session_state["show_destination_results"] = False
+            st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+    st.stop()
+
+# First page only until user submits the recommendation request.
 st.stop()
 
 if "trip_request" in st.session_state:
