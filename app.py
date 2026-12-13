@@ -295,8 +295,7 @@ if st.session_state.get("discovery_page") not in ("loading", "results", "travel"
     }
     .setup-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.2rem,4.6vw,3.35rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:0 0 .55rem; }
     .setup-rainbow { background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
-    .setup-description { text-align:left; padding-left:68px; box-sizing:border-box; color:#777181; font-size:1.05rem; font-weight:600; margin:0 0 0; }
-    @media (max-width:600px) { .setup-description { padding-left:54px; } }
+    .setup-description { text-align:left; padding-left:0; box-sizing:border-box; color:#777181; font-size:1.05rem; font-weight:600; margin:0 0 0; }
     .setup-section-title { font-family:'Nunito',sans-serif; font-size:1.35rem; font-weight:800; color:#292633; margin:1.55rem 0 .8rem; }
     .budget-label { font-family:'Nunito',sans-serif; font-size:1.55rem; font-weight:800; margin:0 0 .6rem; }
     .mood-help { color:#777181; font-size:.92rem; margin:-.35rem 0 1rem; }
