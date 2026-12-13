@@ -1290,7 +1290,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                         )
                         st.rerun()
 
-    with tab_food:
+    elif selected_explore_tab == "식당/카페":
         food_rows = catalogs.get("food", [])
         restaurant_names = sorted({x.get("restaurant_name", "") for x in food_rows if x.get("restaurant_name")})
         restaurant_query = st.text_input("음식점 검색", key="restaurant_search")
@@ -1360,7 +1360,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         elif visible_restaurants:
             st.caption("음식점을 선택하면 메뉴와 가격을 확인할 수 있어요.")
 
-    with tab_stays:
+    elif selected_explore_tab == "숙박":
         stay_query = st.text_input("숙박시설 검색", key="stay_search")
         stays = filter_accommodation_catalog(
             catalogs.get("accommodations", []), keyword=stay_query or None,
@@ -1387,7 +1387,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     )
                     st.rerun()
 
-    with tab_attractions:
+    elif selected_explore_tab == "관광지":
         attraction_query = st.text_input("관광지 검색", key="attraction_search")
         found = filter_attractions(
             catalogs.get("attractions", []), attraction_query or None,
