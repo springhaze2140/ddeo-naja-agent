@@ -248,6 +248,16 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
     data_dir=Path(data_dir); data_dir.mkdir(parents=True,exist_ok=True)
     report={"started_at":datetime.now(timezone.utc).isoformat(),"regions":[],"errors":[]}
     report["good_price"]=_process_good_price_csv(Path(good_price_csv),data_dir)
+    try:
+        from .tago_index import collect_city_transport_index
+        transport_index, transport_errors = collect_city_transport_index()
+        save_json_atomic(data_dir/"city_transport_index.json", transport_index)
+        report["transport_index"] = {city:{kind:len(items) for kind,items in services.items()} for city,services in transport_index.items()}
+        report["transport_index_errors"] = transport_errors
+    except Exception as exc:
+        report["errors"].append({"stage":"TAGO facility index","error":str(exc)})
+        if not (data_dir/"city_transport_index.json").exists():
+            raise
 
     region_codes=collect_national_region_codes()
     save_json_atomic(data_dir/"national_region_codes.json",region_codes)
