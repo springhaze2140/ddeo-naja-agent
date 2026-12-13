@@ -267,26 +267,29 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     st.markdown("""
     <style>
     .result-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.1rem,4.5vw,3.2rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:.2rem 0 .5rem; }
-    .result-subtitle { text-align:center; color:#777181; margin:0 0 1.6rem; }
-    .result-rainbow { background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; font-family:'Jua',sans-serif; }
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background:#FFFFFF !important; border:1px solid #F0E8D9 !important;
-        border-radius:22px !important; padding:1rem 1.2rem !important;
-        box-shadow:0 8px 24px rgba(70,55,25,.09) !important;
+    .result-rainbow { background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; font-family:'Jua',sans-serif; }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stRadio"]) {
+        background:#FFFFFF !important; background-color:#FFFFFF !important;
+        border:1px solid #F0E8D9 !important; border-radius:22px !important;
+        padding:1.15rem 1.25rem !important; margin:.65rem 0 !important;
+        box-shadow:0 7px 22px rgba(70,55,25,.10) !important;
     }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stRadio"]) > div,
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stRadio"]) [data-testid="stHorizontalBlock"] { background:transparent !important; }
     div[data-testid="stRadio"] { height:100%; display:flex; align-items:center; justify-content:center; }
-    div[data-testid="stRadio"] > label { display:none; }
+    div[data-testid="stRadio"] > label { display:none !important; }
     div[data-testid="stRadio"] [role="radiogroup"] { justify-content:center; }
-    div[data-testid="stRadio"] input[type="radio"] {
-        appearance:none !important; -webkit-appearance:none !important;
+    div[data-testid="stRadio"] label[data-baseweb="radio"] { padding:.25rem !important; }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child {
         width:1.35rem !important; height:1.35rem !important;
-        border:2px solid #B9A8C9 !important; border-radius:50% !important;
-        background:#FFFFFF !important; cursor:pointer !important;
+        min-width:1.35rem !important; min-height:1.35rem !important;
+        border-radius:50% !important; border:2px solid #D8D2DE !important;
+        background:#FFFFFF !important; box-shadow:none !important;
     }
-    div[data-testid="stRadio"] input[type="radio"]:checked {
-        border:0 !important;
-        background:linear-gradient(135deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
-        box-shadow:inset 0 0 0 3px #FFFFFF !important;
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) > div:first-child {
+        border:2px solid transparent !important;
+        background:linear-gradient(#FFFFFF,#FFFFFF) padding-box,linear-gradient(135deg,#F7A8CF,#C6A8F5,#9BC8F5,#9BDDBB) border-box !important;
+        box-shadow:inset 0 0 0 4px #FFFFFF !important;
     }
     .destination-name { font-size:1.45rem; font-weight:800; color:#292633; margin:0 0 .35rem; }
     .destination-summary { font-size:1rem; color:#6E6876; line-height:1.4; margin:.1rem 0 .65rem; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
@@ -294,8 +297,19 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     .alternative-title { font-size:1.55rem; font-weight:800; color:#292633; margin:2rem 0 .8rem; }
     .small-cost { font-size:1.05rem; font-weight:700; color:#5E5867; }
     div[data-testid="stExpander"] { background:#FFFFFF; border:1px solid #F0E8D9; border-radius:14px; }
-    .result-submit div[data-testid="stButton"] button { width:100%; min-height:4.8rem; border:0; border-radius:18px; background:linear-gradient(100deg,#F7A8CF,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB); color:#292633; font-family:'Jua',sans-serif; font-size:2.3rem; font-weight:400; box-shadow:0 9px 24px rgba(160,125,185,.25); }
-    .result-submit div[data-testid="stButton"] button p { font-family:'Jua',sans-serif !important; font-size:2.3rem !important; font-weight:400 !important; }
+    div.st-key-continue_from_destination_results button {
+        width:100% !important; min-height:4.8rem !important; border:0 !important;
+        border-radius:18px !important;
+        background:linear-gradient(100deg,#F7A8CF,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB) !important;
+        color:#292633 !important; font-family:'Jua',sans-serif !important;
+        font-size:1.8rem !important; font-weight:400 !important;
+        box-shadow:0 9px 24px rgba(160,125,185,.25) !important;
+    }
+    div.st-key-continue_from_destination_results button p,
+    div.st-key-continue_from_destination_results button span {
+        font-family:'Jua',sans-serif !important; font-size:1.8rem !important;
+        font-weight:400 !important; color:#292633 !important;
+    }
     </style>
     <h1 class="result-title">추천 여행지로 <span class="result-rainbow">떠나자</span></h1>
     """, unsafe_allow_html=True)
@@ -323,6 +337,26 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
         ]
         for label, value in rows:
             st.write(f"**{label}** · " + (f"{int(value):,}원" if value is not None else "정보 없음"))
+
+    def choose_destination(destination_id):
+        st.session_state["selected_destination_id"] = destination_id
+        selected = next((x for x in result.get("recommendations", []) if str(x["destination_id"]) == destination_id), None)
+        if selected:
+            st.session_state["selected_destination_name"] = selected["city"]
+            st.session_state.pop("selected_destination_alternative", None)
+        else:
+            selected = next((x for x in result.get("feasible_alternatives", []) if str(x["destination_id"]) == destination_id), None)
+            if selected:
+                st.session_state["selected_destination_name"] = selected["city"]
+                st.session_state["selected_destination_alternative"] = selected
+        for item in result.get("recommendations", []):
+            key = f"recommended_radio_{item['destination_id']}"
+            if str(item["destination_id"]) != destination_id and key in st.session_state:
+                st.session_state[key] = None
+        for item in result.get("feasible_alternatives", []):
+            key = f"alternative_radio_{item['destination_id']}"
+            if str(item["destination_id"]) != destination_id and key in st.session_state:
+                st.session_state[key] = None
 
     recommended = result.get("recommendations", [])[:3]
     st.markdown(" ")
