@@ -1095,6 +1095,92 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             f' + 현지 교통비 {local_fare:,}원</div></div>',
             unsafe_allow_html=True,
         )
+
+        # 예산 초과 시 장바구니 구성을 근거로 LLM 절감 대안을 제시합니다.
+        if final_total > int(summary["budget"]):
+            st.warning(f"현재 예산을 {final_total - int(summary['budget']):,}원 초과했어요.")
+            cart_signature = "|".join(
+                f'{item.get("item_id")}:{item.get("quantity")}:{item.get("total_price")}'
+                for item in cart.get("items", [])
+            ) + f"|local:{local_fare}|budget:{summary['budget']}"
+            advice_key = "budget_advice_" + __import__("hashlib").sha1(
+                cart_signature.encode("utf-8")
+            ).hexdigest()[:12]
+            advice = st.session_state.get(advice_key)
+
+            if advice is None:
+                try:
+                    import json
+                    from openai import OpenAI
+                    api_key = get_secret("OPENAI_API_KEY")
+                    if not api_key:
+                        raise RuntimeError("OPENAI_API_KEY가 등록되어 있지 않습니다.")
+                    client = OpenAI(api_key=api_key, timeout=35, max_retries=1)
+                    cart_evidence = [
+                        {
+                            "category": item.get("category"),
+                            "name": item.get("name"),
+                            "quantity": int(item.get("quantity", 1)),
+                            "total_price": int(item.get("total_price", 0)),
+                        }
+                        for item in cart.get("items", [])
+                    ]
+                    prompt = {
+                        "budget": int(summary["budget"]),
+                        "current_total": final_total,
+                        "over_budget_amount": final_total - int(summary["budget"]),
+                        "cart_items": cart_evidence,
+                        "local_transport_fare": local_fare,
+                        "travelers": int(req["travelers"]),
+                    }
+                    response = client.chat.completions.create(
+                        model=__import__("os").getenv("DDEONAJA_CHAT_MODEL", "gpt-6.1-terra"),
+                        response_format={"type": "json_object"},
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": (
+                                    "너는 국내 여행 예산 절감 도우미다. 입력된 장바구니만 근거로 "
+                                    "현실적인 절감 대안 2~4개를 한국어로 제안한다. "
+                                    "이미 선택한 항목을 임의로 삭제하거나 실제 가격을 지어내지 않는다. "
+                                    "절감액을 근거 없이 숫자로 단정하지 말고, 변경 방법과 예상 효과를 설명한다. "
+                                    'JSON 형식 {"summary":"짧은 진단","suggestions":[{"title":"대안","detail":"실행 방법","target":"관련 항목"}]} 로 반환한다.'
+                                ),
+                            },
+                            {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)},
+                        ],
+                    )
+                    parsed = json.loads(response.choices[0].message.content or "{}")
+                    advice = {
+                        "summary": str(parsed.get("summary") or "장바구니 구성을 조정하면 예산을 줄일 수 있어요."),
+                        "suggestions": [
+                            item for item in parsed.get("suggestions", [])
+                            if isinstance(item, dict) and item.get("title") and item.get("detail")
+                        ][:4],
+                    }
+                    st.session_state[advice_key] = advice
+                except Exception:
+                    advice = {
+                        "summary": "현재 선택한 항목을 조금 조정하면 예산을 줄일 수 있어요.",
+                        "suggestions": [
+                            {"title": "식사 구성 조정", "detail": "메뉴별 수량을 확인하고 꼭 필요한 수량만 남겨보세요.", "target": "식당/카페"},
+                            {"title": "숙박비 비교", "detail": "선택한 객실 대신 더 저렴한 객실이나 숙소를 비교해 보세요.", "target": "숙박"},
+                            {"title": "무료 관광지 활용", "detail": "입장료가 발생하는 장소보다 무료 관광지를 중심으로 일정을 구성해 보세요.", "target": "관광지"},
+                        ],
+                    }
+                    st.session_state[advice_key] = advice
+
+            with st.container(border=True):
+                st.markdown("#### 💡 예산 절감 대안")
+                st.write(advice["summary"])
+                for suggestion in advice.get("suggestions", []):
+                    st.markdown(f'**{suggestion.get("title", "절감 대안")}**')
+                    st.write(suggestion.get("detail", ""))
+                    if suggestion.get("target"):
+                        st.caption(f'관련 항목 · {suggestion["target"]}')
+        elif final_total <= int(summary["budget"]):
+            st.success("현재 여행 계획이 총예산 안에 들어와 있어요.")
+
         if local_itinerary:
             if local_itinerary.get("fare_complete"):
                 st.success(
