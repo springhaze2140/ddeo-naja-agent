@@ -268,8 +268,8 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     <style>
     .result-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.1rem,4.5vw,3.2rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:.2rem 0 .5rem; }
     .result-rainbow { background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; font-family:'Jua',sans-serif; }
-    /* Force the complete Streamlit bordered container and its inner layout to be a white card. */
-    div[data-testid="stVerticalBlockBorderWrapper"] {
+    /* Explicitly keyed destination card containers: style the real Streamlit wrapper. */
+    [class*="st-key-destination-card-"] {
         background:#FFFFFF !important;
         background-color:#FFFFFF !important;
         border:1.5px solid #EEE5D5 !important;
@@ -279,44 +279,40 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
         box-shadow:0 8px 24px rgba(55,45,25,.12) !important;
         overflow:visible !important;
     }
-    div[data-testid="stVerticalBlockBorderWrapper"] > div,
-    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stHorizontalBlock"],
-    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stColumn"],
-    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"],
-    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stElementContainer"] {
-        background-color:transparent !important;
+    [class*="st-key-destination-card-"] > div,
+    [class*="st-key-destination-card-"] [data-testid="stHorizontalBlock"],
+    [class*="st-key-destination-card-"] [data-testid="stColumn"],
+    [class*="st-key-destination-card-"] [data-testid="stVerticalBlock"],
+    [class*="st-key-destination-card-"] [data-testid="stElementContainer"] {
+        background:transparent !important;
     }
 
-    /* BaseWeb radio: style the visible outer circle and its inner dot. */
+    /* Streamlit's BaseWeb radio uses a hidden input followed by the visible circle. */
     div[data-testid="stRadio"] { min-height:100%; display:flex !important; align-items:center !important; justify-content:center !important; }
     div[data-testid="stRadio"] > label { display:none !important; }
     div[data-testid="stRadio"] [role="radiogroup"] { display:flex !important; align-items:center !important; justify-content:center !important; }
     div[data-testid="stRadio"] label[data-baseweb="radio"] {
-        padding:.4rem !important; cursor:pointer !important;
+        padding:.45rem !important; cursor:pointer !important;
     }
-    div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type {
-        width:1.35rem !important; height:1.35rem !important;
-        min-width:1.35rem !important; min-height:1.35rem !important;
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > input + div {
+        width:1.4rem !important; height:1.4rem !important;
+        min-width:1.4rem !important; min-height:1.4rem !important;
         border:3px solid #292633 !important;
         border-radius:50% !important;
         background:#FFFFFF !important;
         box-shadow:none !important;
-        transition:background .15s ease, border-color .15s ease !important;
     }
-    div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type > div {
-        width:100% !important; height:100% !important;
-        border:0 !important; border-radius:50% !important;
-        background:transparent !important; box-shadow:none !important;
-    }
-    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input[type="radio"]:checked) > div:first-of-type,
-    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input[aria-checked="true"]) > div:first-of-type {
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > input:checked + div,
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) > input + div {
         border:3px solid #292633 !important;
         background:linear-gradient(135deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
         box-shadow:none !important;
     }
-    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input[type="radio"]:checked) > div:first-of-type > div,
-    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input[aria-checked="true"]) > div:first-of-type > div {
-        background:transparent !important; opacity:0 !important;
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > input + div::before,
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > input + div::after {
+        background:transparent !important;
+        opacity:0 !important;
+        content:none !important;
     }
     .destination-name { font-size:1.45rem; font-weight:800; color:#292633; margin:0 0 .35rem; }
     .destination-summary { font-size:1rem; color:#6E6876; line-height:1.4; margin:.1rem 0 .65rem; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
@@ -391,7 +387,7 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
         for idx, candidate in enumerate(recommended):
             did = str(candidate["destination_id"])
             registry_item = registry_by_id.get(did, {})
-            with st.container(border=True):
+            with st.container(key=f"destination-card-rec-{did}", border=True):
                 left, right = st.columns([.10,.90], vertical_alignment="center")
                 with left:
                     st.radio(
@@ -424,7 +420,7 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
         st.markdown('<div class="alternative-title">비용을 조정하면 떠날 수 있는 여행지</div>', unsafe_allow_html=True)
         for candidate in alternatives:
             did = str(candidate["destination_id"])
-            with st.container(border=True):
+            with st.container(key=f"destination-card-alt-{did}", border=True):
                 left, right = st.columns([.10,.90], vertical_alignment="center")
                 with left:
                     st.radio(
