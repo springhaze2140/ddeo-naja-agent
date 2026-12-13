@@ -801,6 +801,42 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         min-height:4.2rem !important;
         border-radius:14px !important;
     }
+    /* Overlay wrappers must never inherit the visible card styling. */
+    div[class*="st-key-stay-card-select-overlay-"],
+    div[class*="st-key-attraction-card-select-overlay-"] {
+        position:absolute !important;
+        inset:0 !important;
+        width:100% !important;
+        height:100% !important;
+        z-index:5 !important;
+        background:transparent !important;
+        background-color:transparent !important;
+        border:0 !important;
+        border-radius:0 !important;
+        padding:0 !important;
+        margin:0 !important;
+        box-shadow:none !important;
+        overflow:visible !important;
+    }
+    div[class*="st-key-stay-card-select-overlay-"] > div,
+    div[class*="st-key-attraction-card-select-overlay-"] > div {
+        background:transparent !important;
+        border:0 !important;
+        padding:0 !important;
+        margin:0 !important;
+        box-shadow:none !important;
+    }
+    div[class*="st-key-stay-card-"]:not([class*="select-overlay"]),
+    div[class*="st-key-attraction-card-"]:not([class*="select-overlay"]) {
+        position:relative !important;
+        background:#FFFFFF !important;
+        background-color:#FFFFFF !important;
+        border:1px solid #EAE4DD !important;
+        border-radius:18px !important;
+        padding:1rem 1.1rem !important;
+        margin:.6rem 0 !important;
+        box-shadow:0 6px 18px rgba(55,45,25,.06) !important;
+    }
     </style>
     """, unsafe_allow_html=True)
 
