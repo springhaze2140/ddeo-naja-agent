@@ -56,7 +56,7 @@ div.stButton > button[kind="primary"]:hover {
 .onboarding-subtitle { font-family:'Nunito','Jua',sans-serif; font-size:clamp(1rem,2vw,1.22rem); line-height:1.8; color:#777181; font-weight:600; }
 .block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] { min-height:5.8rem; letter-spacing:.04em; }
 .block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] p,
-.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] span { font-family:'Jua','Nunito',sans-serif !important; font-size:3.2rem !important; line-height:1.15 !important; font-weight:400 !important; }
+.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] span { font-family:'Nunito',sans-serif !important; font-size:3.2rem !important; line-height:1.15 !important; font-weight:800 !important; }
 div[data-testid="stVerticalBlock"]:has(.onboarding-wrap) { gap: .5rem; }
 </style>
 """, unsafe_allow_html=True)
