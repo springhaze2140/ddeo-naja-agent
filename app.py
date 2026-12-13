@@ -538,6 +538,17 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
     .item-title {font-size:1.08rem;font-weight:800;color:#292633;margin-bottom:.25rem;}
     .item-detail {font-size:.9rem;color:#777181;}
     div[data-testid="stRadio"] label {font-weight:600;}
+    /* Each radio option is presented as a compact selectable card. */
+    div[data-testid="stRadio"] [role="radiogroup"] {gap:.45rem;}
+    div[data-testid="stRadio"] label[data-baseweb="radio"] {
+        background:#fff !important;border:1px solid #E9E3E9 !important;
+        border-radius:14px !important;padding:.8rem 1rem !important;
+        margin:.15rem 0 !important;min-height:3rem !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
+        border:1.5px solid #B49AE8 !important;
+        background:linear-gradient(100deg,rgba(247,168,207,.13),rgba(198,168,245,.13),rgba(155,200,245,.13),rgba(155,221,187,.13)) !important;
+    }
     div[data-testid="stTabs"] button {font-weight:800;}
     </style>
     """, unsafe_allow_html=True)
