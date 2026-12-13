@@ -51,8 +51,10 @@ div.stButton > button[kind="primary"]:hover {
 }
 .caption-soft { color: #777789; font-size: .9rem; }
 .onboarding-wrap { min-height: 68vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:4rem 1rem 2rem; }
-.onboarding-title { font-family:'Jua','Nunito',sans-serif; font-size:clamp(2.2rem,5vw,3.8rem); line-height:1.35; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; }
+.onboarding-title { font-family:'Jua','Nunito',sans-serif; font-size:clamp(2.35rem,5.4vw,4.1rem); line-height:1.4; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; font-weight:400; }
+.onboarding-brand { background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; display:inline-block; }
 .onboarding-subtitle { font-family:'Nunito','Jua',sans-serif; font-size:clamp(1rem,2vw,1.22rem); line-height:1.8; color:#777181; font-weight:600; }
+div.stButton > button[kind="primary"][data-testid="baseButton-primary"] { font-size:2.6rem; font-family:'Jua','Nunito',sans-serif; min-height:5.8rem; letter-spacing:.04em; }
 div[data-testid="stVerticalBlock"]:has(.onboarding-wrap) { gap: .5rem; }
 </style>
 """, unsafe_allow_html=True)
@@ -60,8 +62,8 @@ div[data-testid="stVerticalBlock"]:has(.onboarding-wrap) { gap: .5rem; }
 if not st.session_state.get("onboarding_started", False):
     st.markdown("""
     <div class="onboarding-wrap">
-      <h1 class="onboarding-title">문득 삶이 낯설어질 땐, 떠나자</h1>
-      <p class="onboarding-subtitle">예산에 맞춘 여행지 추천부터 실제 계획까지,<br>나만의 국내 여행 준비</p>
+      <h1 class="onboarding-title">문득 삶이 낯설어질 땐<br><span class="onboarding-brand">떠나자</span></h1>
+      <p class="onboarding-subtitle">예산에 맞춘 여행지 추천부터 실제 계획까지<br>나만의 국내 여행 준비</p>
     </div>
     """, unsafe_allow_html=True)
     _, center, _ = st.columns([1, 1.2, 1])
