@@ -198,7 +198,7 @@ if st.session_state.get("discovery_page") in ("loading", "itinerary_loading"):
     .stApp:has(.loading-wrap) .block-container {
         background:#FFFFFF !important;
     }
-    .loading-wrap { position:relative; min-height:76vh; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:#FFFFFF; padding-bottom:3.5rem; box-sizing:border-box; }
+    .loading-wrap { position:fixed !important; inset:0 !important; z-index:999999 !important; width:100vw !important; height:100vh !important; min-height:100vh !important; margin:0 !important; padding:0 0 3.5rem !important; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:#FFFFFF !important; box-sizing:border-box; overflow:hidden !important; }
     .loading-title { font-family:'Jua',sans-serif; font-size:2.2rem; color:#393342; margin-bottom:1.5rem; }
     .loading-rainbow { font-family:'Jua',sans-serif; background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; }
     .loading-logo { display:block; width:220px; max-width:60vw; height:auto; margin:0 auto; }
@@ -237,7 +237,16 @@ if st.session_state.get("discovery_page") in ("loading", "itinerary_loading"):
     .stApp:has(.loading-wrap) [data-testid="stMain"] .block-container {
         background:#FFFFFF !important;
         min-height:100vh !important;
-        padding-top:0 !important;
+        padding:0 !important;
+        margin:0 !important;
+    }
+    .stApp:has(.loading-wrap) [data-testid="stMain"] {
+        overflow:hidden !important;
+    }
+    .stApp:has(.loading-wrap) [data-testid="stStatusWidget"],
+    .stApp:has(.loading-wrap) [data-testid="stDecoration"],
+    .stApp:has(.loading-wrap) footer {
+        display:none !important;
     }
     .stApp:has(.loading-wrap) [data-testid="stHeader"],
     .stApp:has(.loading-wrap) [data-testid="stToolbar"],
