@@ -56,10 +56,26 @@ async function callRoute(a,b){
   const url=new URL("https://api.odsay.com/v1/api/searchPubTransPathT");
   const params={SX:a.longitude,SY:a.latitude,EX:b.longitude,EY:b.latitude,apiKey:String(args.api_key||"").trim()};
   Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,String(value)));
-  const response=await fetch(url.toString(),{method:"GET",mode:"cors"});
-  const payload=await response.json();
-  if(payload.error) throw new Error(payload.error.map(x=>x.message||x.code).join("; "));
+  let response;
+  try {
+    response=await fetch(url.toString(),{method:"GET",mode:"cors"});
+  } catch(error) {
+    throw new Error("브라우저에서 ODsay Web API에 연결하지 못했습니다. Web Key의 허용 도메인과 CORS 설정을 확인해 주세요. ("+String(error.message||error)+")");
+  }
+  let payload;
+  try {
+    payload=await response.json();
+  } catch(error) {
+    throw new Error("ODsay 응답을 JSON으로 읽지 못했습니다. HTTP "+response.status);
+  }
   if(!response.ok) throw new Error("ODsay HTTP "+response.status);
+  if(payload.error) {
+    const apiError=payload.error;
+    const message=Array.isArray(apiError)
+      ? apiError.map(x=>x.message||x.code||JSON.stringify(x)).join("; ")
+      : (apiError.message||apiError.code||JSON.stringify(apiError));
+    throw new Error("ODsay API 오류: "+message);
+  }
   const paths=(payload.result&&payload.result.path)||[];
   const valid=paths.map(path=>{
     const info=path.info||{};
