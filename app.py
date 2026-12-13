@@ -804,45 +804,46 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
     </style>
     """, unsafe_allow_html=True)
 
-    title_prefix = destination_name
-    last_char = title_prefix[-1] if title_prefix else ""
-    has_final = bool(last_char and 0xAC00 <= ord(last_char) <= 0xD7A3 and (ord(last_char) - 0xAC00) % 28)
-    final_index = (ord(last_char) - 0xAC00) % 28 if has_final else 0
-    destination_particle = "로" if not has_final or final_index == 8 else "으로"
-    st.markdown(
-        f'<h1 class="trip-title"><span style="color:#292633">{title_prefix}{destination_particle}</span> '
-        f'<span class="trip-rainbow">떠나자</span></h1>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        f'<div class="trip-meta">{req["travelers"]}명&nbsp;&nbsp;·&nbsp;&nbsp;'
-        f'{int(req["budget"]):,}원&nbsp;&nbsp;·&nbsp;&nbsp;'
-        f'{req["departure_date"]} ~ {req["return_date"]}</div>',
-        unsafe_allow_html=True,
-    )
+    if st.session_state.get("discovery_page") != "itinerary":
+        title_prefix = destination_name
+        last_char = title_prefix[-1] if title_prefix else ""
+        has_final = bool(last_char and 0xAC00 <= ord(last_char) <= 0xD7A3 and (ord(last_char) - 0xAC00) % 28)
+        final_index = (ord(last_char) - 0xAC00) % 28 if has_final else 0
+        destination_particle = "로" if not has_final or final_index == 8 else "으로"
+        st.markdown(
+            f'<h1 class="trip-title"><span style="color:#292633">{title_prefix}{destination_particle}</span> '
+            f'<span class="trip-rainbow">떠나자</span></h1>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="trip-meta">{req["travelers"]}명&nbsp;&nbsp;·&nbsp;&nbsp;'
+            f'{int(req["budget"]):,}원&nbsp;&nbsp;·&nbsp;&nbsp;'
+            f'{req["departure_date"]} ~ {req["return_date"]}</div>',
+            unsafe_allow_html=True,
+        )
 
-    # 장바구니를 탐색 탭보다 위에 고정해 선택 결과를 계속 확인할 수 있게 합니다.
-    summary = calculate_cart_budget(cart)
-    ratio = 0 if summary["budget"] <= 0 else min(max(summary["total_cost"] / summary["budget"], 0), 1)
-    st.markdown(
-        f'<div class="cart-panel"><div class="cart-heading">🧳 나의 여행 장바구니</div>'
-        f'<div class="rainbow-track"><div class="rainbow-fill" style="width:{ratio*100:.2f}%"></div></div>'
-        f'<div class="cart-numbers"><span>총예산<br><strong>{summary["budget"]:,}원</strong></span>'
-        f'<span style="text-align:right">남은 예산<br><strong>{summary["remaining_budget"]:,}원</strong></span></div></div>',
-        unsafe_allow_html=True,
-    )
-    if cart.get("items"):
-        for item in list(cart["items"]):
-            c1, c2 = st.columns([5, 1])
-            with c1:
-                note = " · 가격 미확보" if item.get("category") == "attraction" else ""
-                st.markdown(f'**{item["name"]}**{note} · {item["total_price"]:,}원')
-            with c2:
-                if st.button("삭제", key=f"remove_{item['item_id']}", use_container_width=True):
-                    remove_cart_item(cart, item["item_id"])
-                    st.rerun()
-    else:
-        st.caption("교통편, 메뉴, 숙박, 관광지를 선택해 나만의 여행을 채워보세요.")
+        # 장바구니를 탐색 탭보다 위에 고정해 선택 결과를 계속 확인할 수 있게 합니다.
+        summary = calculate_cart_budget(cart)
+        ratio = 0 if summary["budget"] <= 0 else min(max(summary["total_cost"] / summary["budget"], 0), 1)
+        st.markdown(
+            f'<div class="cart-panel"><div class="cart-heading">🧳 나의 여행 장바구니</div>'
+            f'<div class="rainbow-track"><div class="rainbow-fill" style="width:{ratio*100:.2f}%"></div></div>'
+            f'<div class="cart-numbers"><span>총예산<br><strong>{summary["budget"]:,}원</strong></span>'
+            f'<span style="text-align:right">남은 예산<br><strong>{summary["remaining_budget"]:,}원</strong></span></div></div>',
+            unsafe_allow_html=True,
+        )
+        if cart.get("items"):
+            for item in list(cart["items"]):
+                c1, c2 = st.columns([5, 1])
+                with c1:
+                    note = " · 가격 미확보" if item.get("category") == "attraction" else ""
+                    st.markdown(f'**{item["name"]}**{note} · {item["total_price"]:,}원')
+                with c2:
+                    if st.button("삭제", key=f"remove_{item['item_id']}", use_container_width=True):
+                        remove_cart_item(cart, item["item_id"])
+                        st.rerun()
+        else:
+            st.caption("교통편, 메뉴, 숙박, 관광지를 선택해 나만의 여행을 채워보세요.")
 
     if st.session_state.get("discovery_page") == "itinerary":
         st.divider()
