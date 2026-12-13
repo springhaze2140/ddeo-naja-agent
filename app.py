@@ -33,34 +33,43 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-.stApp { background: #FFFFFF; color: #25252B; }
+@import url('https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@400;500;600;700;800&display=swap');
+.stApp { background: #FFFFFF; color: #292633; font-family: 'Nunito','Jua',sans-serif; }
 .block-container { max-width: 1180px; padding-top: 2rem; }
-.hero {
-    background: linear-gradient(110deg, #FCE7F3 0%, #F3E8FF 35%, #E0F2FE 68%, #DCFCE7 100%);
-    color: #242431; padding: 2.2rem 2.5rem; border-radius: 24px;
-    margin-bottom: 1.5rem; border: 1px solid #F1EAF5;
-}
-.hero h1 { color: #242431; font-size: 2.45rem; margin: .3rem 0; }
-.hero p { color: #555568; margin: .5rem 0 0; font-size: 1.02rem; }
 div[data-testid="stMetric"] {
     background: #FFFFFF; border: 1px solid #ECECF2;
     padding: 1rem; border-radius: 15px;
 }
 div.stButton > button[kind="primary"] {
-    border: 0; background: linear-gradient(90deg,#F9A8D4,#C4B5FD,#93C5FD,#86EFAC);
-    color: #25252B; font-weight: 700;
+    border: 0; background: linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%);
+    color: #292633; font-family: 'Jua','Nunito',sans-serif; font-size: 1.25rem;
+    font-weight: 700; border-radius: 999px; min-height: 3.7rem;
+    box-shadow: 0 8px 22px rgba(190,160,220,.22);
+}
+div.stButton > button[kind="primary"]:hover {
+    border: 0; filter: saturate(1.08); transform: translateY(-1px);
 }
 .caption-soft { color: #777789; font-size: .9rem; }
+.onboarding-wrap { min-height: 68vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:4rem 1rem 2rem; }
+.onboarding-title { font-family:'Jua','Nunito',sans-serif; font-size:clamp(2.2rem,5vw,3.8rem); line-height:1.35; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; }
+.onboarding-subtitle { font-family:'Nunito','Jua',sans-serif; font-size:clamp(1rem,2vw,1.22rem); line-height:1.8; color:#777181; font-weight:600; }
+div[data-testid="stVerticalBlock"]:has(.onboarding-wrap) { gap: .5rem; }
 </style>
-<div class="hero">
-  <div style="font-size:.82rem;letter-spacing:.16em;">DDEO-NAJA TRAVEL AGENT</div>
-  <h1>문득 삶이 낯설어질 땐, 떠나자. 🌈</h1>
-  <p>여행을 꿈꾸는 순간부터 실제 계획까지, 나만의 국내 여행을 설계해 보세요.</p>
-</div>
 """, unsafe_allow_html=True)
 
-st.subheader("어디로 떠나볼까요?")
-st.write("여행 지역과 예산, 취향을 입력하면 떠나자가 여행 계획을 함께 구성합니다.")
+if not st.session_state.get("onboarding_started", False):
+    st.markdown("""
+    <div class="onboarding-wrap">
+      <h1 class="onboarding-title">문득 삶이 낯설어질 땐, 떠나자</h1>
+      <p class="onboarding-subtitle">예산에 맞춘 여행지 추천부터 실제 계획까지,<br>나만의 국내 여행 준비</p>
+    </div>
+    """, unsafe_allow_html=True)
+    _, center, _ = st.columns([1, 1.2, 1])
+    with center:
+        if st.button("출발", type="primary", use_container_width=True, key="onboarding_start"):
+            st.session_state["onboarding_started"] = True
+            st.rerun()
+    st.stop()
 
 # Load the repository-bundled ZIP from the deployed repository root.
 @st.cache_resource(show_spinner="떠나자 여행 데이터를 준비하고 있어요...")
