@@ -126,8 +126,30 @@ div[data-testid="stForm"] > form {
 div[data-testid="stCheckbox"] { border:1.5px solid #292633; border-radius:16px; padding:.62rem .75rem; min-height:3.35rem; background:#fff; }
 div[data-testid="stCheckbox"] label { font-weight:700; }
 div[data-testid="stCheckbox"] [data-testid="stCheckbox"] { border:0; }
-.setup-page div[data-testid="stForm"] button[kind="primary"] { width:100%; min-height:4.5rem; border:0; border-radius:18px; background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%); color:#292633; font-family:'Nunito',sans-serif; font-size:1.55rem; font-weight:800; box-shadow:0 8px 22px rgba(190,160,220,.2); }
-.setup-page div[data-testid="stForm"] button[kind="primary"]:hover { border:0; filter:saturate(1.08); transform:translateY(-1px); }
+div[data-testid="stForm"] button[kind="primary"] {
+    width:100% !important;
+    min-height:4.8rem !important;
+    border:0 !important;
+    border-radius:18px !important;
+    background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
+    color:#292633 !important;
+    font-family:'Nunito',sans-serif !important;
+    font-weight:800 !important;
+    box-shadow:0 8px 22px rgba(190,160,220,.24) !important;
+}
+div[data-testid="stForm"] button[kind="primary"] p,
+div[data-testid="stForm"] button[kind="primary"] span {
+    font-family:'Nunito',sans-serif !important;
+    font-size:1.9rem !important;
+    line-height:1.2 !important;
+    font-weight:800 !important;
+    color:#292633 !important;
+}
+div[data-testid="stForm"] button[kind="primary"]:hover {
+    border:0 !important;
+    filter:saturate(1.1) !important;
+    transform:translateY(-1px);
+}
 </style>
 <div class="setup-page">
   <h1 class="setup-title">어디로든 <span class="setup-rainbow">떠나자</span></h1>
