@@ -60,16 +60,18 @@ div.stButton > button[kind="primary"]:hover {
 .onboarding-wrap { min-height:68vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:4rem 1rem 2rem; background:#FFFFFF; }
 .onboarding-title { font-family:'Nunito',sans-serif !important; font-size:clamp(4.7rem,10.8vw,8.2rem); line-height:1.25; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; font-weight:400; }
 .onboarding-brand { font-family:'Jua','Nunito',sans-serif !important; background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; display:inline-block; }
-/* Force the onboarding headline size on both the heading and rainbow word. */
-.stApp:has(.onboarding-wrap) .onboarding-wrap h1.onboarding-title,
+/* Keep the first slogan line at its original size; enlarge only the brand word. */
+.stApp:has(.onboarding-wrap) .onboarding-wrap h1.onboarding-title {
+    font-size:clamp(2.35rem,5.4vw,4.1rem) !important;
+    line-height:1.4 !important;
+    width:100% !important;
+    max-width:none !important;
+    font-weight:400 !important;
+}
 .stApp:has(.onboarding-wrap) .onboarding-wrap h1.onboarding-title .onboarding-brand {
     font-size:clamp(4.7rem,10.8vw,8.2rem) !important;
     line-height:1.2 !important;
     font-weight:400 !important;
-}
-.stApp:has(.onboarding-wrap) .onboarding-wrap h1.onboarding-title {
-    width:100% !important;
-    max-width:none !important;
 }
 .onboarding-subtitle { font-family:'Nunito','Jua',sans-serif; font-size:clamp(1rem,2vw,1.22rem); line-height:1.8; color:#777181; font-weight:600; }
 .block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] { min-height:4.8rem; letter-spacing:.04em; }
