@@ -202,6 +202,8 @@ def search_with_reference(city_index,origin,destination,conditions,cache,allow_r
     """Search exact travel dates; when unavailable, separately fetch today's reference fares."""
     result={"outbound":[],"inbound":[],"reference":{"outbound":[],"inbound":[]},"errors":[],"stats":{}}
     today=date.today().strftime("%Y%m%d")
+    api_calls=0
+    cache_hits=0
     for direction in ("outbound","inbound"):
         go=direction=="outbound"
         dep_city,arr_city=(origin,destination) if go else (destination,origin)
@@ -210,19 +212,31 @@ def search_with_reference(city_index,origin,destination,conditions,cache,allow_r
         for pair in build_search_pairs(city_index,dep_city,arr_city)[:max_route_pairs]:
             try:
                 actual=fetch_schedule(pair["service"],pair["departure_id"],pair["arrival_id"],travel_date,cache)
+                api_calls += actual["api_calls"]
+                cache_hits += int(actual["cache_hit"])
                 options=[normalize_schedule(row,pair["service"],travel_date) for row in actual["rows"]]
-                result[direction].extend(x for x in options if x)
+                for option in options:
+                    if option:
+                        option["departure_id"]=pair["departure_id"]
+                        option["arrival_id"]=pair["arrival_id"]
+                        option["direction"]=direction
+                        result[direction].append(option)
                 if not actual["rows"] and allow_reference and travel_date>today:
                     ref=fetch_schedule(pair["service"],pair["departure_id"],pair["arrival_id"],today,cache)
+                    api_calls += ref["api_calls"]
+                    cache_hits += int(ref["cache_hit"])
                     for row in ref["rows"]:
                         option=normalize_schedule(row,pair["service"],travel_date,is_reference=True)
                         if option:
                             option["reference_date"]=today
+                            option["departure_id"]=pair["departure_id"]
+                            option["arrival_id"]=pair["arrival_id"]
+                            option["direction"]=direction
                             result["reference"][direction].append(option)
             except Exception as exc:
                 result["errors"].append({"direction":direction,"service":pair["service"],"departure":pair["departure_name"],"arrival":pair["arrival_name"],"error":str(exc)})
     for direction in ("outbound","inbound"):
         result[direction]=filter_options(result[direction],conditions,direction)
         result["reference"][direction]=sorted(result["reference"][direction],key=lambda x:(x["price"],x["duration_min"]))
-    result["stats"]={"outbound":len(result["outbound"]),"inbound":len(result["inbound"]),"reference_outbound":len(result["reference"]["outbound"]),"reference_inbound":len(result["reference"]["inbound"])}
+    result["stats"]={"outbound":len(result["outbound"]),"inbound":len(result["inbound"]),"reference_outbound":len(result["reference"]["outbound"]),"reference_inbound":len(result["reference"]["inbound"]),"api_calls":api_calls,"cache_hits":cache_hits}
     return result
