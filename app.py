@@ -371,7 +371,7 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     .destination-name { font-size:1.45rem; font-weight:800; color:#292633; margin:0 0 .35rem; }
     .destination-summary { font-size:1rem; color:#6E6876; line-height:1.4; margin:.1rem 0 .65rem; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
     .destination-cost { border:2px solid transparent; border-radius:15px; background:linear-gradient(#fff,#fff) padding-box,linear-gradient(100deg,#F7A8CF,#C6A8F5,#9BC8F5,#9BDDBB) border-box; padding:.7rem 1rem; font-size:1.2rem; font-weight:800; color:#292633; margin:.45rem 0; }
-    .alternative-title { font-size:1.55rem; font-weight:800; color:#292633; margin:2rem 0 .8rem; }
+    .alternative-title { display:flex; align-items:center; min-height:3.6rem; box-sizing:border-box; font-size:1.55rem; line-height:1.35; font-weight:800; color:#292633; margin:1.2rem 0 1.2rem; padding:.6rem 0; }
     .small-cost { font-size:1.05rem; font-weight:700; color:#5E5867; }
     div[data-testid="stExpander"] { background:#FFFFFF; border:1px solid #F0E8D9; border-radius:14px; }
     div.st-key-continue_from_destination_results button,
