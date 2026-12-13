@@ -268,44 +268,55 @@ if st.session_state.get("discovery_page") == "results" and st.session_state.get(
     <style>
     .result-title { text-align:center; font-family:'Nunito',sans-serif; font-size:clamp(2.1rem,4.5vw,3.2rem); font-weight:800; letter-spacing:-.045em; color:#292633; margin:.2rem 0 .5rem; }
     .result-rainbow { background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; font-family:'Jua',sans-serif; }
-    /* The bordered Streamlit container itself is the white card. */
+    /* Force the complete Streamlit bordered container and its inner layout to be a white card. */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         background:#FFFFFF !important;
         background-color:#FFFFFF !important;
-        border:1px solid #F0E8D9 !important;
+        border:1.5px solid #EEE5D5 !important;
         border-radius:22px !important;
-        padding:1.1rem 1.25rem !important;
-        margin:.7rem 0 !important;
-        box-shadow:0 7px 22px rgba(70,55,25,.10) !important;
+        padding:1.15rem 1.25rem !important;
+        margin:.75rem 0 !important;
+        box-shadow:0 8px 24px rgba(55,45,25,.12) !important;
         overflow:visible !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"] > div,
     div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stHorizontalBlock"],
-    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"] {
-        background:transparent !important;
+    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stColumn"],
+    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"],
+    div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stElementContainer"] {
+        background-color:transparent !important;
     }
-    /* BaseWeb radio: the input precedes the visible circle, so target first-of-type, not first-child. */
+
+    /* BaseWeb radio: style the visible outer circle and its inner dot. */
     div[data-testid="stRadio"] { min-height:100%; display:flex !important; align-items:center !important; justify-content:center !important; }
     div[data-testid="stRadio"] > label { display:none !important; }
     div[data-testid="stRadio"] [role="radiogroup"] { display:flex !important; align-items:center !important; justify-content:center !important; }
-    div[data-testid="stRadio"] label[data-baseweb="radio"] { padding:.4rem !important; cursor:pointer !important; }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] {
+        padding:.4rem !important; cursor:pointer !important;
+    }
     div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type {
         width:1.35rem !important; height:1.35rem !important;
         min-width:1.35rem !important; min-height:1.35rem !important;
-        border:2px solid #D8D2DE !important; border-radius:50% !important;
-        background:#FFFFFF !important; box-shadow:none !important;
+        border:3px solid #292633 !important;
+        border-radius:50% !important;
+        background:#FFFFFF !important;
+        box-shadow:none !important;
+        transition:background .15s ease, border-color .15s ease !important;
     }
     div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type > div {
-        width:100% !important; height:100% !important; border-radius:50% !important;
+        width:100% !important; height:100% !important;
+        border:0 !important; border-radius:50% !important;
         background:transparent !important; box-shadow:none !important;
     }
-    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) > div:first-of-type {
-        border:2px solid #FFFFFF !important;
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input[type="radio"]:checked) > div:first-of-type,
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input[aria-checked="true"]) > div:first-of-type {
+        border:3px solid #292633 !important;
         background:linear-gradient(135deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
-        box-shadow:0 0 0 1px #C6A8F5 !important;
+        box-shadow:none !important;
     }
-    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) > div:first-of-type > div {
-        background:linear-gradient(135deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%) !important;
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input[type="radio"]:checked) > div:first-of-type > div,
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input[aria-checked="true"]) > div:first-of-type > div {
+        background:transparent !important; opacity:0 !important;
     }
     .destination-name { font-size:1.45rem; font-weight:800; color:#292633; margin:0 0 .35rem; }
     .destination-summary { font-size:1rem; color:#6E6876; line-height:1.4; margin:.1rem 0 .65rem; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
