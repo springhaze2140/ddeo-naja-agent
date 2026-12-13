@@ -111,9 +111,8 @@ st.markdown("""
 div[data-testid="stCheckbox"] { border:1.5px solid #292633; border-radius:16px; padding:.62rem .75rem; min-height:3.35rem; background:#fff; }
 div[data-testid="stCheckbox"] label { font-weight:700; }
 div[data-testid="stCheckbox"] [data-testid="stCheckbox"] { border:0; }
-.setup-submit div[data-testid="stButton"] button,
-.setup-submit div[data-testid="stFormSubmitButton"] button { width:100%; min-height:4.5rem; border:0; border-radius:18px; background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%); color:#292633; font-family:'Nunito',sans-serif; font-size:1.55rem; font-weight:800; box-shadow:0 8px 22px rgba(190,160,220,.2); }
-.setup-submit div[data-testid="stFormSubmitButton"] button:hover { border:0; filter:saturate(1.08); transform:translateY(-1px); }
+.setup-page div[data-testid="stForm"] button[kind="primary"] { width:100%; min-height:4.5rem; border:0; border-radius:18px; background:linear-gradient(100deg,#F7A8CF 0%,#C6A8F5 35%,#9BC8F5 68%,#9BDDBB 100%); color:#292633; font-family:'Nunito',sans-serif; font-size:1.55rem; font-weight:800; box-shadow:0 8px 22px rgba(190,160,220,.2); }
+.setup-page div[data-testid="stForm"] button[kind="primary"]:hover { border:0; filter:saturate(1.08); transform:translateY(-1px); }
 </style>
 <div class="setup-page">
   <h1 class="setup-title">어디로든 <span class="setup-rainbow">떠나자</span></h1>
@@ -137,7 +136,7 @@ with st.container():
         st.markdown('<div class="setup-section-title">나만의 여행 감성</div>', unsafe_allow_html=True)
         custom_preference = st.text_area("나만의 여행 감성", placeholder="예: 혼자 조용히 바다를 보며 걷고 싶어요", height=105, label_visibility="collapsed")
         st.markdown('<div class="setup-section-title">여행 기본 정보</div>', unsafe_allow_html=True)
-        small1, small2, small3 = st.columns(3)
+        small1, small2 = st.columns(2)
         with small1:
             travelers = st.number_input("여행 인원", min_value=1, max_value=12, value=2, step=1)
         with small2:
@@ -146,16 +145,14 @@ with st.container():
             else:
                 departure_cities = ["서울"]
             origin_city = st.selectbox("출발 도시", departure_cities, index=departure_cities.index("서울") if "서울" in departure_cities else 0)
-        with small3:
-            days = st.number_input("여행 일수", min_value=1, max_value=30, value=2, step=1)
-        date1, date2, meal_col = st.columns(3)
+        date1, date2 = st.columns(2)
         with date1:
             start_date = st.date_input("출발일", value=date.today())
         with date2:
             end_date = st.date_input("귀가일", value=date.today() + timedelta(days=1))
-        with meal_col:
-            default_meals = 2 if days == 1 else int(days) * 3 - 2
-            meal_count = st.number_input("여행 중 식사 횟수", min_value=0, max_value=int(days) * 3, value=min(default_meals, int(days) * 3), step=1)
+        trip_days = max(1, (end_date - start_date).days + 1)
+        default_meals = 2 if trip_days == 1 else trip_days * 3 - 2
+        meal_count = st.number_input("여행 중 식사 횟수", min_value=0, max_value=trip_days * 3, value=min(default_meals, trip_days * 3), step=1)
         st.markdown('<div class="setup-submit">', unsafe_allow_html=True)
         submitted = st.form_submit_button("내 예산과 감성에 맞는 여행지 추천", use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
