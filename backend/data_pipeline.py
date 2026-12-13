@@ -239,6 +239,29 @@ def _process_good_price_csv(csv_path, data_dir):
     save_json_atomic(data_dir/"good_price_stay.json",stay)
     return {"food":len(food),"stay":len(stay)}
 
+def _profile_detail_sample_ids(rows, limit=40):
+    from collections import defaultdict, deque
+    low=[r'체육관',r'체육센터',r'축구장',r'축구공원',r'볼링장',r'스쿼시장',r'빙상장',r'헬스장',r'사우나',r'골프연습장']
+    groups=defaultdict(list)
+    for row in rows:
+        if str(row.get('contenttypeid')) not in {'12','14','28'}: continue
+        name=clean_text(row.get('title'))
+        if name not in WHITELIST and any(re.search(p,name) for p in EXCLUDE_PATTERNS): continue
+        priority=0 if any(re.search(p,name) for p in low) else 1
+        category=row.get('lclsSystm3') or row.get('lclsSystm2') or row.get('lclsSystm1') or row.get('cat3') or row.get('cat2') or row.get('cat1') or str(row.get('contenttypeid'))
+        groups[str(category)].append((priority,str(row.get('contentid'))))
+    queues={k:deque(sorted(v,key=lambda x:-x[0])) for k,v in groups.items()}
+    selected=[]
+    for priority in (1,0):
+        while len(selected)<limit:
+            added=False
+            for key in list(queues):
+                if queues[key] and queues[key][0][0]==priority:
+                    selected.append(queues[key].popleft()[1]); added=True
+                if not queues[key]: del queues[key]
+                if len(selected)>=limit: break
+            if not added: break
+    return set(selected)
 def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
                           refresh_regions: bool=True, refresh_details: bool=True,
                           build_vectors: bool=True, collect_profiles: bool=True):
@@ -274,13 +297,14 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
             rows=collect_destination_rows(destination, old, refresh_regions)
             save_json_atomic(path,rows)
             regional_raw[did]=rows
+            profile_detail_ids=_profile_detail_sample_ids(rows,limit=40)
             normalized=[]
             for row in rows:
                 type_id=str(row.get("contenttypeid",""))
                 if type_id not in {"12","14","28","32","38","39","15","25"}: continue
                 cid=str(row.get("contentid"))
                 detail=detail_cache.get(cid,{})
-                if refresh_details and type_id in {"12","14","28"} and cid not in detail_cache:
+                if refresh_details and type_id in {"12","14","28"} and cid in profile_detail_ids and cid not in detail_cache:
                     try: detail=collect_tour_detail(cid); detail_cache[cid]=detail
                     except Exception as exc: report["errors"].append({"city":destination["city"],"contentid":cid,"stage":"detail","error":str(exc)})
                     time.sleep(.2)
