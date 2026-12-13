@@ -19,7 +19,7 @@ from backend.knapsack import build_food_knapsack_candidates, solve_01_knapsack
 from backend.rag import open_tour_collection, search_tour_places, rerank_tour_places
 from backend.route_planner import optimize_selected_attractions
 from backend.config import get_secret
-from backend.discovery import discover
+from backend.discovery import discover, generate_recommendation_explanation
 from backend.graph import optimize_visit_order, build_itinerary
 from components.odsay_web_component import odsay_web_route_component
 
@@ -142,6 +142,15 @@ with st.container(border=True):
             }
             with st.spinner("도시 프로필 임베딩과 예상 여행비를 비교하고 있어요..."):
                 result = discover(data_dir, request, meal_count=int(meal_count))
+                try:
+                    explanation = generate_recommendation_explanation(result)
+                    reason_index = {x["destination_id"]: x.get("reason", "") for x in explanation["recommendations"]}
+                    for candidate in result["recommendations"]:
+                        candidate["reason"] = reason_index.get(candidate["destination_id"], candidate.get("summary", ""))
+                    result["recommendation_intro"] = explanation["intro"]
+                except Exception as explanation_error:
+                    result["recommendation_intro"] = "여행 감성과 예상 비용을 바탕으로 도시를 비교했어요."
+                    result["explanation_warning"] = type(explanation_error).__name__
             st.session_state["discovery_result"] = result
             st.session_state["discovery_signature"] = discovery_signature
         except Exception as exc:
@@ -150,12 +159,15 @@ with st.container(border=True):
     result = st.session_state.get("discovery_result")
     if result and st.session_state.get("discovery_signature") == discovery_signature:
         st.caption("Colab에서 생성한 Destination Profile 및 Embedding을 재사용합니다. 식비·숙박비·활동비·현지 교통비·예비비를 추정하며, 왕복 운임은 요청 날짜와 일치하는 TAGO 캐시가 있을 때만 반영합니다.")
+        st.write(result.get("recommendation_intro", "여행 조건을 바탕으로 도시를 비교했어요."))
+        if result.get("explanation_warning"):
+            st.caption("AI 설명 생성에 실패하여 저장된 도시 프로필 요약을 표시합니다.")
         st.subheader("예산 범위 내 추천")
         if result["recommendations"]:
             for candidate in result["recommendations"]:
                 with st.container(border=True):
                     st.markdown("### " + candidate["city"])
-                    st.write(candidate["summary"])
+                    st.write(candidate.get("reason") or candidate["summary"])
                     st.caption("여행 감성: " + ", ".join(candidate["moods"]) + " · 코사인 유사도 {:.3f}".format(candidate["similarity"]))
                     cost = candidate["cost_details"]
                     cols = st.columns(4)
