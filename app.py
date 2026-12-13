@@ -175,8 +175,11 @@ data_dir = Path(st.session_state.get("ddeo_data_dir", default_data_dir))
 inventory = data_inventory(data_dir)
 
 # A separate loading screen runs before the results page.
-if st.session_state.get("discovery_page") == "loading":
-    st.markdown("""
+if st.session_state.get("discovery_page") in ("loading", "itinerary_loading"):
+    is_itinerary_loading = st.session_state.get("discovery_page") == "itinerary_loading"
+    loading_message = "최종 일정표 만드는 중" if is_itinerary_loading else "추천 여행지를 찾는 중"
+    progress_duration = "2.4s" if is_itinerary_loading else "22s"
+    st.markdown(f"""
     <style>
     .stApp:has(.loading-wrap),
     .stApp:has(.loading-wrap) [data-testid="stAppViewContainer"],
@@ -190,7 +193,7 @@ if st.session_state.get("discovery_page") == "loading":
     .loading-logo { display:block; width:220px; max-width:60vw; height:auto; margin:0 auto; }
     .loading-message { position:absolute; left:0; right:0; bottom:3.1rem; text-align:center; font-family:'Gowun Dodum',sans-serif; font-size:1.15rem; color:#77717A; }
     .loading-progress-track { position:absolute; left:50%; bottom:.8rem; transform:translateX(-50%); width:min(94%,960px); height:8px !important; min-height:8px !important; max-height:8px !important; padding:0 !important; overflow:hidden; border:0 !important; border-radius:999px; background:transparent !important; box-shadow:none !important; box-sizing:border-box; }
-    .loading-progress-fill { display:block; height:8px !important; min-height:8px !important; width:0%; padding:0 !important; border:0 !important; border-radius:999px; background:linear-gradient(90deg,#F28DBD 0%,#B49AE8 35%,#82B9EC 68%,#75CFA8 100%); animation:loadingFill 22s cubic-bezier(.18,.72,.28,1) forwards; }
+    .loading-progress-fill { display:block; height:8px !important; min-height:8px !important; width:0%; padding:0 !important; border:0 !important; border-radius:999px; background:linear-gradient(90deg,#F28DBD 0%,#B49AE8 35%,#82B9EC 68%,#75CFA8 100%); animation:loadingFill {progress_duration} cubic-bezier(.18,.72,.28,1) forwards; }
     @keyframes loadingFill { 0% { width:0%; } 75% { width:82%; } 100% { width:92%; } }
     /* Loading state: hide all Streamlit element containers except the one holding the logo. */
     .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"] {
@@ -223,24 +226,30 @@ if st.session_state.get("discovery_page") == "loading":
     <div class="loading-wrap">
       <div class="loading-title" style="margin-bottom:0.5rem;"><span class="loading-rainbow">떠나자</span></div>
       <img class="loading-logo" src="https://raw.githubusercontent.com/springhaze2140/ddeo-naja-agent/main/%EC%9B%80%EC%A7%81%EC%9D%B4%EB%8A%94%20%EB%A1%9C%EA%B3%A0.gif" alt="떠나자 움직이는 로고">
-      <div class="loading-message">추천 여행지를 찾는 중</div>
-      <div class="loading-progress-track" role="progressbar" aria-label="추천 여행지 검색 진행 중">
+      <div class="loading-message">{loading_message}</div>
+      <div class="loading-progress-track" role="progressbar" aria-label="{loading_message}">
         <div class="loading-progress-fill"></div>
       </div>
     </div>
     """, unsafe_allow_html=True)
-    try:
-        result = discover(data_dir, st.session_state["discovery_request"], meal_count=st.session_state["trip_request"]["meal_count"])
-        st.session_state["discovery_result"] = result
-        try:
-            st.session_state["discovery_explanation"] = generate_recommendation_explanation(result)
-        except Exception:
-            st.session_state["discovery_explanation"] = None
-        st.session_state["discovery_page"] = "results"
+    if is_itinerary_loading:
+        __import__("time").sleep(2.4)
+        st.session_state["discovery_page"] = "itinerary"
+        st.session_state.pop("loading_mode", None)
         st.rerun()
-    except Exception as exc:
-        st.session_state["discovery_page"] = "form"
-        st.error(f"여행지를 추천하지 못했어요: {type(exc).__name__}: {exc}")
+    else:
+        try:
+            result = discover(data_dir, st.session_state["discovery_request"], meal_count=st.session_state["trip_request"]["meal_count"])
+            st.session_state["discovery_result"] = result
+            try:
+                st.session_state["discovery_explanation"] = generate_recommendation_explanation(result)
+            except Exception:
+                st.session_state["discovery_explanation"] = None
+            st.session_state["discovery_page"] = "results"
+            st.rerun()
+        except Exception as exc:
+            st.session_state["discovery_page"] = "form"
+            st.error(f"여행지를 추천하지 못했어요: {type(exc).__name__}: {exc}")
 
 if st.session_state.get("discovery_page") not in ("loading", "results", "travel", "itinerary"):
     # STEP 1 · 여행 조건 입력
@@ -1611,6 +1620,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
 
     st.divider()
     if st.button("최종 일정표로 이동", key="open_final_itinerary_bottom", type="primary", use_container_width=True):
-        st.session_state["discovery_page"] = "itinerary"
+        st.session_state["discovery_page"] = "itinerary_loading"
+        st.session_state["loading_mode"] = "itinerary"
         st.rerun()
 
