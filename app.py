@@ -1037,45 +1037,55 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     "|".join(sorted(str(place["id"]) for place in selected_places))
                     + "|" + str(start_place["id"])
                 )
-                odsay_key = get_secret("ODSAY_API_KEY")
-                if not odsay_key:
-                    st.warning("ODSAY_API_KEY가 Streamlit Secrets에 등록되어 있지 않아 현지 교통 경로를 조회할 수 없습니다.")
+                odsay_web_key = get_secret("ODSAY_WEB_KEY")
+                if not odsay_web_key:
+                    st.warning("ODSAY_WEB_KEY가 Streamlit Secrets에 등록되어 있지 않습니다.")
                 else:
-                    if st.button("관광지 간 경로 및 교통비 조회", key="run_local_odsay_route", type="primary"):
-                        try:
+                    browser_result = odsay_web_route_component(
+                        api_key=odsay_web_key,
+                        vertices=[
+                            {
+                                "id": str(place["id"]),
+                                "name": place["name"],
+                                "latitude": place["latitude"],
+                                "longitude": place["longitude"],
+                            }
+                            for place in selected_places
+                        ],
+                        request_id=route_request_id,
+                        key="final_itinerary_odsay_" + str(st.session_state["active_destination_id"]),
+                    )
+                    if browser_result and browser_result.get("request_id") == route_request_id:
+                        if browser_result.get("ok"):
                             normalized_places = [
                                 {**place, "id": str(place["id"])}
                                 for place in selected_places
                             ]
-                            with st.spinner("ODsay로 관광지 간 대중교통 경로를 조회하고 있어요..."):
-                                calculated = optimize_selected_attractions(
-                                    normalized_places,
-                                    str(start_place["id"]),
-                                    api_key=odsay_key,
-                                    travelers=int(req["travelers"]),
-                                )
+                            optimized = optimize_visit_order(
+                                browser_result["graph"],
+                                normalized_places,
+                                str(start_place["id"]),
+                            )
+                            local_itinerary = build_itinerary(
+                                optimized, browser_result["graph"], normalized_places,
+                                travelers=int(req["travelers"]),
+                            ) if optimized.get("success") else None
                             route_result = {
-                                "graph": calculated["graph"],
-                                "errors": calculated.get("errors", []),
-                                "result": calculated["result"],
-                                "itinerary": calculated.get("itinerary"),
+                                "graph": browser_result["graph"],
+                                "errors": browser_result.get("errors", []),
+                                "result": optimized,
+                                "itinerary": local_itinerary,
                                 "vertices": normalized_places,
                                 "request_id": route_request_id,
                             }
                             st.session_state["final_local_route_result"] = route_result
                             st.session_state["final_local_route_request_id"] = route_request_id
-                        except Exception as exc:
-                            st.error(f"ODsay 경로 조회 중 오류가 발생했어요: {type(exc).__name__}: {exc}")
-                    if (
-                        st.session_state.get("final_local_route_request_id") == route_request_id
-                    ):
-                        route_result = st.session_state.get("final_local_route_result")
-                        if route_result and route_result.get("result", {}).get("success"):
-                            st.success("관광지 간 경로 조회 및 방문 순서 최적화가 완료됐어요.")
-                        elif route_result:
-                            st.warning(route_result.get("result", {}).get(
-                                "message", "선택한 관광지를 모두 연결하는 경로를 찾지 못했어요."
-                            ))
+                        else:
+                            st.error("ODsay 경로 조회 실패: " + browser_result.get("error", "알 수 없는 오류"))
+                    if st.button("경로 조회 결과 초기화", key="reset_local_odsay_result"):
+                        st.session_state.pop("final_local_route_result", None)
+                        st.session_state.pop("final_local_route_request_id", None)
+                        st.rerun()
             else:
                 st.info("현지 교통비를 계산하려면 관광지를 2곳 이상 선택해 주세요.")
         elif cart_attractions:
