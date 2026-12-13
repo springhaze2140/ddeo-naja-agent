@@ -20,7 +20,6 @@ import requests
 
 from .config import get_secret
 from .rag import embed_texts, CHAT_MODEL
-from .discovery import TRAVEL_MOODS if False else COST_POLICY
 
 TOUR_BASE = "https://apis.data.go.kr/B551011/KorService2"
 TOUR_TYPES = {"12":"attraction","14":"culture","15":"festival","25":"course","28":"leisure","32":"accommodation","38":"shopping","39":"food"}
@@ -281,14 +280,13 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
                 if did in old_profiles: profiles[did]=old_profiles[did]
         save_json_atomic(data_dir/"destination_profiles.json",profiles)
 
-    # Incremental embeddings: reuse only unchanged documents and model/dimension matches.
+    # Keep attraction vectors separate from destination-profile vectors.
     if build_vectors:
         model=os.getenv("DDEONAJA_EMBEDDING_MODEL","text-embedding-3-large")
-        old=_json(data_dir/"destination_embeddings.json",{})
-        reusable={x["id"]:x for x in old.get("records",[])} if old.get("model")==model else {}
+        old_places=_json(data_dir/"tour_place_embeddings.json",{})
+        reusable={x["id"]:x for x in old_places.get("records",[])} if old_places.get("model")==model else {}
         places=[p for p in all_places if p["embedding_eligible"]]
-        pending=[]
-        records=[]
+        pending=[]; records=[]
         for p in places:
             doc=_embedding_doc(p); previous=reusable.get(p["id"])
             if previous and previous.get("document")==doc and len(previous.get("embedding",[]))==3072:
@@ -302,18 +300,35 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
                 records.append({"id":place["id"],"document":doc,"metadata":{"name":place["name"],"province":place["province"],"city":place["city"],"type":place["type"],"source":place["source"]},"embedding":item.embedding})
         ids=[x["id"] for x in records]
         if len(ids)!=len(set(ids)): raise RuntimeError("중복 관광지 ID가 임베딩 결과에 있습니다.")
-        save_json_atomic(data_dir/"destination_embeddings.json",{"model":model,"dimensions":3072,"records":records})
+        save_json_atomic(data_dir/"tour_place_embeddings.json",{"model":model,"dimensions":3072,"records":records})
         chroma=chromadb.PersistentClient(path=str(data_dir/"chroma_db"))
         collection=chroma.get_or_create_collection("domestic_tour_places",metadata={"hnsw:space":"cosine"})
         existing=set(collection.get(include=[]).get("ids",[]))
         for offset in range(0,len(records),100):
             batch=records[offset:offset+100]
-            collection.upsert(ids=[x["id"] for x in batch],documents=[x["document"] for x in batch],
-              embeddings=[x["embedding"] for x in batch],metadatas=[x["metadata"] for x in batch])
+            collection.upsert(ids=[x["id"] for x in batch],documents=[x["document"] for x in batch],embeddings=[x["embedding"] for x in batch],metadatas=[x["metadata"] for x in batch])
         obsolete=existing-set(ids)
         if obsolete: collection.delete(ids=list(obsolete))
-        report["embeddings"]={"reused":len(records)-len(pending),"created":len(pending),"total":len(records),"chroma_count":collection.count()}
-
+        # City-profile embeddings drive destination discovery; never overwrite them with attraction vectors.
+        old_city=_json(data_dir/"destination_embeddings.json",{})
+        old_city_index={x["id"]:x for x in old_city.get("records",[])} if old_city.get("model")==model else {}
+        profile_records=[]; profile_pending=[]
+        for did,wrapped in profiles.items():
+            profile=wrapped.get("profile",wrapped)
+            doc=" ".join([profile.get("summary","")," ".join(profile.get("moods",[]))," ".join(profile.get("highlights",[]))," ".join(profile.get("best_for",[]))]).strip()
+            if not doc: continue
+            prev=old_city_index.get(str(did))
+            if prev and prev.get("document")==doc and len(prev.get("embedding",[]))==3072:
+                profile_records.append(prev)
+            else: profile_pending.append((str(did),doc,profile))
+        for offset in range(0,len(profile_pending),20):
+            batch=profile_pending[offset:offset+20]
+            response=client.embeddings.create(model=model,input=[x[1] for x in batch])
+            for (did,doc,profile),item in zip(batch,response.data):
+                city=next((x["city"] for x in registry if str(x["destination_id"])==did),profile.get("city",""))
+                profile_records.append({"id":did,"city":city,"document":doc,"embedding":item.embedding})
+        save_json_atomic(data_dir/"destination_embeddings.json",{"model":model,"dimensions":3072,"records":profile_records})
+        report["embeddings"]={"place_reused":len(records)-len(pending),"place_created":len(pending),"place_total":len(records),"destination_profiles":len(profile_records),"chroma_count":collection.count()}
     report["finished_at"]=datetime.now(timezone.utc).isoformat()
     save_json_atomic(data_dir/"pipeline_report.json",report)
     return report
