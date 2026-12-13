@@ -198,7 +198,7 @@ def find_cheapest_round_trip(outbound,inbound,travelers,minimum_stay_hours=4):
             candidates.append({"outbound":go,"inbound":back,"stay_hours":round(stay,2),"round_trip_price_per_person":per_person,"total_price":per_person*travelers})
     return min(candidates,key=lambda x:(x["total_price"],x["outbound"]["duration_min"]+x["inbound"]["duration_min"])) if candidates else None
 
-def search_with_reference(city_index,origin,destination,conditions,cache,allow_reference=True):
+def search_with_reference(city_index,origin,destination,conditions,cache,allow_reference=True,max_route_pairs=18):
     """Search exact travel dates; when unavailable, separately fetch today's reference fares."""
     result={"outbound":[],"inbound":[],"reference":{"outbound":[],"inbound":[]},"errors":[],"stats":{}}
     today=date.today().strftime("%Y%m%d")
@@ -207,7 +207,7 @@ def search_with_reference(city_index,origin,destination,conditions,cache,allow_r
         dep_city,arr_city=(origin,destination) if go else (destination,origin)
         day=conditions["departure_date"] if go else conditions["return_date"]
         travel_date=day.replace("-","")
-        for pair in build_search_pairs(city_index,dep_city,arr_city):
+        for pair in build_search_pairs(city_index,dep_city,arr_city)[:max_route_pairs]:
             try:
                 actual=fetch_schedule(pair["service"],pair["departure_id"],pair["arrival_id"],travel_date,cache)
                 options=[normalize_schedule(row,pair["service"],travel_date) for row in actual["rows"]]
