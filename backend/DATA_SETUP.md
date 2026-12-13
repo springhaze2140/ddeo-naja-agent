@@ -114,3 +114,18 @@ python -m scripts.refresh_travel_data \
 TAGO facility-index collection is enabled by default. Schedule collection is opt-in because its API volume depends on the number of station/terminal combinations and the requested dates. The collector follows the notebook's 0.2-second shared request throttle, three-worker limit, pagination, positive/empty cache TTLs, duplicate-request coalescing, and route-history index. When a requested future date has no schedules, today's schedules may be displayed separately as non-bookable reference fares; they are never mixed into actual travel-date options or cart selection.
 
 The CLI writes to `data/refreshed/` by default so the production ZIP is not overwritten automatically. Inspect the report, validate all datasets, then package and publish the refreshed data deliberately.
+
+
+## Gangneung-only live TourAPI smoke test
+
+The repository-root Ministry CSV is not needed for this test. It checks only the TourAPI legal-region lookup for Gangwon/Gangneung, Gangneung area-based place records, and up to five detailCommon records. It does not collect the other seven destinations, create embeddings/ChromaDB, or call TAGO.
+
+Run with the TourAPI key available as `TOUR_API_KEY`:
+
+```bash
+python -m scripts.test_gangneung_tour_api
+```
+
+Defaults use today's date and tomorrow as the trip dates (currently 2026-12-13 to 2026-12-14). The dates are recorded in the report; TourAPI's regional place catalogue itself is not date-specific. Output is isolated under `data/refreshed/tour_api_smoke_test/`.
+
+TAGO train/bus schedules are deliberately not pre-collected or persisted. The user-facing round-trip search calls TAGO for the requested city pair and dates each time, with only a bounded number of route pairs per search.
