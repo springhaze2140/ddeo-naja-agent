@@ -51,13 +51,19 @@ div.stButton > button[kind="primary"]:hover {
     border: 0; filter: saturate(1.08); transform: translateY(-1px);
 }
 .caption-soft { color: #777789; font-size: .9rem; }
-.onboarding-wrap { min-height: 68vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:4rem 1rem 2rem; }
-.onboarding-title { font-family:'Nunito',sans-serif !important; font-size:clamp(2.35rem,5.4vw,4.1rem); line-height:1.4; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; font-weight:400; }
+.stApp:has(.onboarding-wrap),
+.stApp:has(.onboarding-wrap) [data-testid="stAppViewContainer"],
+.stApp:has(.onboarding-wrap) [data-testid="stMain"],
+.stApp:has(.onboarding-wrap) .block-container {
+    background:#FFFFFF !important;
+}
+.onboarding-wrap { min-height:68vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:4rem 1rem 2rem; background:#FFFFFF; }
+.onboarding-title { font-family:'Nunito',sans-serif !important; font-size:clamp(4.7rem,10.8vw,8.2rem); line-height:1.25; letter-spacing:-.045em; color:#302B3A; margin:0 0 1.1rem; font-weight:400; }
 .onboarding-brand { font-family:'Jua','Nunito',sans-serif !important; background:linear-gradient(100deg,#F28DBD 0%,#B49AE8 34%,#82B9EC 67%,#75CFA8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; display:inline-block; }
 .onboarding-subtitle { font-family:'Nunito','Jua',sans-serif; font-size:clamp(1rem,2vw,1.22rem); line-height:1.8; color:#777181; font-weight:600; }
-.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] { min-height:5.8rem; letter-spacing:.04em; }
+.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] { min-height:4.8rem; letter-spacing:.04em; }
 .block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] p,
-.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] span { font-family:'Nunito',sans-serif !important; font-size:2.8rem !important; line-height:1.15 !important; font-weight:800 !important; }
+.block-container:has(.onboarding-wrap) div[data-testid="stButton"] button[kind="primary"] span { font-family:'Jua',sans-serif !important; font-size:2.1rem !important; line-height:1.15 !important; font-weight:400 !important; }
 div[data-testid="stVerticalBlock"]:has(.onboarding-wrap) { gap: .5rem; }
 </style>
 """, unsafe_allow_html=True)
@@ -103,10 +109,28 @@ inventory = data_inventory(data_dir)
 if st.session_state.get("discovery_page") == "loading":
     st.markdown("""
     <style>
-    .loading-wrap { min-height:70vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+    .stApp:has(.loading-wrap),
+    .stApp:has(.loading-wrap) [data-testid="stAppViewContainer"],
+    .stApp:has(.loading-wrap) [data-testid="stMain"],
+    .stApp:has(.loading-wrap) .block-container {
+        background:#FFFFFF !important;
+    }
+    .loading-wrap { min-height:76vh; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:#FFFFFF; }
     .loading-title { font-family:'Jua',sans-serif; font-size:2.2rem; color:#393342; margin-bottom:1.5rem; }
     .loading-rainbow { font-family:'Jua',sans-serif; background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; }
     .loading-dots { font-size:2.8rem; letter-spacing:.45rem; animation:loadingPulse 1.2s ease-in-out infinite; }
+    .stApp:has(.loading-wrap) [data-testid="stSpinner"] {
+        width:100% !important;
+        display:flex !important;
+        justify-content:center !important;
+        align-items:center !important;
+        text-align:center !important;
+        margin:1.5rem auto 0 !important;
+    }
+    .stApp:has(.loading-wrap) [data-testid="stSpinner"] > div {
+        justify-content:center !important;
+        text-align:center !important;
+    }
     @keyframes loadingPulse { 0%,100% { opacity:.35; transform:translateY(0); } 50% { opacity:1; transform:translateY(-5px); } }
     </style>
     <div class="loading-wrap"><div class="loading-title"><span class="loading-rainbow">떠나자</span></div><div class="loading-dots">🌈 ✦ 🌈</div></div>
@@ -125,7 +149,7 @@ if st.session_state.get("discovery_page") == "loading":
         st.session_state["discovery_page"] = "form"
         st.error(f"여행지를 추천하지 못했어요: {type(exc).__name__}: {exc}")
 
-if st.session_state.get("discovery_page") not in ("results", "travel", "itinerary"):
+if st.session_state.get("discovery_page") not in ("loading", "results", "travel", "itinerary"):
     # STEP 1 · 여행 조건 입력
     st.markdown("""
     <style>
