@@ -139,7 +139,10 @@ if st.session_state.get("discovery_page") == "loading":
     .loading-title { font-family:'Jua',sans-serif; font-size:2.2rem; color:#393342; margin-bottom:1.5rem; }
     .loading-rainbow { font-family:'Jua',sans-serif; background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; }
     .loading-logo { display:block; width:220px; max-width:60vw; height:auto; margin:0 auto; }
-    .loading-message { position:absolute; left:0; right:0; bottom:2.2rem; text-align:center; font-family:'Gowun Dodum',sans-serif; font-size:1.15rem; color:#77717A; }
+    .loading-message { position:absolute; left:0; right:0; bottom:3.1rem; text-align:center; font-family:'Gowun Dodum',sans-serif; font-size:1.15rem; color:#77717A; }
+    .loading-progress-track { position:absolute; left:50%; bottom:.8rem; transform:translateX(-50%); width:min(94%,960px); height:14px; overflow:hidden; border:1px solid #E8DFE5; border-radius:999px; background:#FFFDFB; box-sizing:border-box; }
+    .loading-progress-fill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#F28DBD 0%,#B49AE8 35%,#82B9EC 68%,#75CFA8 100%); animation:loadingFill 22s cubic-bezier(.18,.72,.28,1) forwards; }
+    @keyframes loadingFill { 0% { width:0%; } 75% { width:82%; } 100% { width:92%; } }
     /* Loading state: hide all Streamlit element containers except the one holding the logo. */
     .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"] {
         display:none !important;
@@ -164,6 +167,9 @@ if st.session_state.get("discovery_page") == "loading":
       <div class="loading-title" style="margin-bottom:0.5rem;"><span class="loading-rainbow">떠나자</span></div>
       <img class="loading-logo" src="https://raw.githubusercontent.com/springhaze2140/ddeo-naja-agent/main/%EC%9B%80%EC%A7%81%EC%9D%B4%EB%8A%94%20%EB%A1%9C%EA%B3%A0.gif" alt="떠나자 움직이는 로고">
       <div class="loading-message">추천 여행지를 찾는 중</div>
+      <div class="loading-progress-track" role="progressbar" aria-label="추천 여행지 검색 진행 중">
+        <div class="loading-progress-fill"></div>
+      </div>
     </div>
     """, unsafe_allow_html=True)
     try:
