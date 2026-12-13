@@ -381,7 +381,8 @@ def refresh_data_pipeline(data_dir: str|Path, good_price_csv: str|Path,
         profile_records=[]; profile_pending=[]
         for did,wrapped in profiles.items():
             profile=wrapped.get("profile",wrapped)
-            doc=" ".join([profile.get("summary","")," ".join(profile.get("moods",[]))," ".join(profile.get("highlights",[]))," ".join(profile.get("best_for",[]))]).strip()
+            highlight_names=" ".join(x.get("name","") for x in profile.get("highlights",[]) if isinstance(x,dict))
+            doc=" ".join([profile.get("city",""),profile.get("summary","")," ".join(profile.get("moods",[])),highlight_names," ".join(profile.get("recommended_activities",[])),profile.get("food_characteristics",""),profile.get("shopping_characteristics","")]).strip()
             if not doc: continue
             prev=old_city_index.get(str(did))
             if prev and prev.get("document")==doc and len(prev.get("embedding",[]))==3072:
