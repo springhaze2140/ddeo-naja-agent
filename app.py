@@ -768,7 +768,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         if selected_restaurant not in visible_restaurants:
             selected_restaurant = None
 
-        st.markdown("#### 음식점")
+        st.markdown("#### 음식점 선택")
         restaurant_cols = st.columns(3)
         for idx, restaurant in enumerate(visible_restaurants[:30]):
             with restaurant_cols[idx % 3]:
@@ -782,26 +782,40 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.rerun()
 
         if selected_restaurant:
-            st.markdown(f"#### {selected_restaurant} 메뉴")
-            menu_rows = [x for x in food_rows if x.get("restaurant_name") == selected_restaurant]
-            if cuisine_filter != "전체":
-                menu_rows = [x for x in menu_rows if x.get("cuisine_type") == cuisine_filter]
-            for food in menu_rows:
-                left, middle, right = st.columns([4, 2, 1], vertical_alignment="center")
-                with left:
-                    st.write(f'**{food["menu_name"]}**')
-                with middle:
-                    st.write(f'{food["price"]:,}원 / 1인')
-                with right:
-                    if st.button("담기", key=f'add_food_{food["id"]}'):
-                        add_or_update_cart_item(
-                            cart, f'{selected_restaurant} - {food["menu_name"]}', "food",
-                            int(food["price"]), quantity=int(req["travelers"]),
-                            source=food.get("price_source", "등록 가격"),
-                            is_estimate=food.get("is_estimate", False),
-                            metadata=food, slot=f'food_{food["id"]}',
+            with st.container(border=True):
+                st.markdown(f"#### {selected_restaurant} 메뉴")
+                menu_rows = [x for x in food_rows if x.get("restaurant_name") == selected_restaurant]
+                if cuisine_filter != "전체":
+                    menu_rows = [x for x in menu_rows if x.get("cuisine_type") == cuisine_filter]
+
+                for food in menu_rows:
+                    left, price_col, quantity_col, action_col = st.columns(
+                        [4, 1.5, 1.5, 1], vertical_alignment="center"
+                    )
+                    with left:
+                        st.markdown(f'**{food["menu_name"]}**')
+                    with price_col:
+                        st.markdown(f'{int(food["price"]):,}원')
+                    with quantity_col:
+                        quantity = st.number_input(
+                            "수량",
+                            min_value=1,
+                            max_value=30,
+                            value=1,
+                            step=1,
+                            key=f'food_quantity_{food["id"]}',
+                            label_visibility="collapsed",
                         )
-                        st.rerun()
+                    with action_col:
+                        if st.button("담기", key=f'add_food_{food["id"]}', use_container_width=True):
+                            add_or_update_cart_item(
+                                cart, f'{selected_restaurant} - {food["menu_name"]}', "food",
+                                int(food["price"]), quantity=int(quantity),
+                                source=food.get("price_source", "등록 가격"),
+                                is_estimate=food.get("is_estimate", False),
+                                metadata=food, slot=f'food_{food["id"]}',
+                            )
+                            st.rerun()
         elif visible_restaurants:
             st.caption("음식점을 선택하면 메뉴와 가격을 확인할 수 있어요.")
 
