@@ -14,7 +14,7 @@ import time
 from urllib.parse import unquote
 
 from .config import get_secret
-from .tago_index import CITY_CONFIG, SERVICES, _all, collect_city_transport_index
+from .tago_index import SERVICES
 from .data_pipeline import save_json_atomic
 
 ENDPOINTS = {
