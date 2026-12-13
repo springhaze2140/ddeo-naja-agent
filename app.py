@@ -553,6 +553,59 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         margin:.6rem 0 !important;
         box-shadow:0 6px 18px rgba(55,45,25,.06) !important;
     }
+    /* 카드 내부 투명 버튼을 전체 영역에 덮어 카드 어디를 눌러도 선택되게 합니다. */
+    div[class*="st-key-stay-card-"],
+    div[class*="st-key-attraction-card-"] {
+        position:relative !important;
+        cursor:pointer !important;
+    }
+    div[class*="st-key-stay-card-selected-"],
+    div[class*="st-key-attraction-card-selected-"] {
+        border:2px solid #B49AE8 !important;
+        background:#FFFCFF !important;
+    }
+    div[class*="st-key-stay-card-"]::before,
+    div[class*="st-key-attraction-card-"]::before {
+        content:"";
+        position:absolute;
+        left:1.1rem;
+        top:1.35rem;
+        width:1rem;
+        height:1rem;
+        border:2px solid #8B8490;
+        border-radius:50%;
+        background:#fff;
+        z-index:2;
+        pointer-events:none;
+    }
+    div[class*="st-key-stay-card-selected-"]::before,
+    div[class*="st-key-attraction-card-selected-"]::before {
+        border:5px solid #B49AE8;
+    }
+    div[class*="st-key-stay-card-select-overlay-"],
+    div[class*="st-key-attraction-card-select-overlay-"] {
+        position:absolute !important;
+        inset:0 !important;
+        z-index:5 !important;
+        margin:0 !important;
+    }
+    div[class*="st-key-stay-card-select-overlay-"] button,
+    div[class*="st-key-attraction-card-select-overlay-"] button {
+        position:absolute !important;
+        inset:0 !important;
+        width:100% !important;
+        height:100% !important;
+        min-height:100% !important;
+        opacity:0 !important;
+        cursor:pointer !important;
+        padding:0 !important;
+        border:0 !important;
+    }
+    div[class*="st-key-add_stay_"],
+    div[class*="st-key-add_attraction_"] {
+        position:relative !important;
+        z-index:10 !important;
+    }
     div[class*="st-key-stay-card-"] button[kind],
     div[class*="st-key-attraction-card-"] button[kind] {
         width:100% !important;
@@ -990,21 +1043,16 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         for stay in stays[:40]:
             stay_id = str(stay["id"])
             selected_stay = st.session_state.get("selected_stay_id") == stay_id
-            with st.container(key=f"stay-card-{stay_id}", border=True):
-                select_key = f"stay-select-selected-{stay_id}" if selected_stay else f"stay-select-{stay_id}"
-                selection_text = (
-                    f'{stay["name"]} · {stay["room_name"]}\n'
-                    f'{stay["nights"]}박 · {stay["room_count"]}개 객실 · {stay["price"]:,}원\n'
-                    f'1인 부담 약 {round(stay["total_price_per_person"]):,}원'
-                )
-                if st.button(
-                    selection_text,
-                    key=select_key,
-                    use_container_width=True,
-                    type="primary" if selected_stay else "secondary",
-                ):
+            card_key = f"stay-card-selected-{stay_id}" if selected_stay else f"stay-card-{stay_id}"
+            with st.container(key=card_key, border=True):
+                st.markdown(f'**{stay["name"]} · {stay["room_name"]}**')
+                st.caption(f'{stay["nights"]}박 · {stay["room_count"]}개 객실 · {stay["price"]:,}원')
+                st.caption(f'1인 부담 약 {round(stay["total_price_per_person"]):,}원')
+
+                if st.button(" ", key=f"stay-card-select-overlay-{stay_id}", help="카드 선택"):
                     st.session_state["selected_stay_id"] = stay_id
                     st.rerun()
+
                 if selected_stay and st.button("숙박 장바구니에 담기", key=f'add_stay_{stay_id}', use_container_width=True):
                     add_or_update_cart_item(
                         cart, f'{stay["name"]} - {stay["room_name"]}',
@@ -1023,28 +1071,22 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
         for place in found[:40]:
             place_id = str(place["id"])
             selected_place = st.session_state.get("selected_attraction_id") == place_id
-            with st.container(key=f"attraction-card-{place_id}", border=True):
-                select_key = f"attraction-select-selected-{place_id}" if selected_place else f"attraction-select-{place_id}"
-                selection_text = (
-                    f'{place["name"]}\n'
-                    f'{place.get("category", "관광지")} · {place.get("address", "")}'
-                )
-                if st.button(
-                    selection_text,
-                    key=select_key,
-                    use_container_width=True,
-                    type="primary" if selected_place else "secondary",
-                ):
-                    st.session_state["selected_attraction_id"] = place_id
-                    st.rerun()
-
-                image_col, overview_col = st.columns([1.25, 5.2], vertical_alignment="center")
+            card_key = f"attraction-card-selected-{place_id}" if selected_place else f"attraction-card-{place_id}"
+            with st.container(key=card_key, border=True):
+                title_col, image_col = st.columns([5.2, 1.25], vertical_alignment="center")
+                with title_col:
+                    st.markdown(f'**{place["name"]}**')
+                    st.caption(f'{place.get("category","관광지")} · {place.get("address","")}')
+                    if place.get("overview"):
+                        st.write(place["overview"])
                 with image_col:
                     if place.get("image_url"):
                         st.image(place["image_url"], width=120)
-                with overview_col:
-                    if place.get("overview"):
-                        st.write(place["overview"])
+
+                if st.button(" ", key=f"attraction-card-select-overlay-{place_id}", help="카드 선택"):
+                    st.session_state["selected_attraction_id"] = place_id
+                    st.rerun()
+
                 if selected_place and st.button("관광지 장바구니에 담기", key=f'add_attraction_{place_id}', use_container_width=True):
                     add_or_update_cart_item(
                         cart, place["name"], "attraction", 0, quantity=1,
