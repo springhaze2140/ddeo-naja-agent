@@ -139,15 +139,23 @@ if st.session_state.get("discovery_page") == "loading":
     .loading-title { font-family:'Jua',sans-serif; font-size:2.2rem; color:#393342; margin-bottom:1.5rem; }
     .loading-rainbow { font-family:'Jua',sans-serif; background:linear-gradient(100deg,#F28DBD,#B49AE8,#82B9EC,#75CFA8); -webkit-background-clip:text; background-clip:text; color:transparent; }
     .loading-logo { display:block; width:220px; max-width:60vw; height:auto; margin:0 auto; }
-    /* Loading state: hide every previous form/widget and leave only the loading artwork. */
-    .stApp:has(.loading-wrap) [data-testid="stMain"] .block-container > div:not(:has(.loading-wrap)) {
+    /* Loading state: hide all Streamlit element containers except the one holding the logo. */
+    .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"] {
         display:none !important;
     }
-    .stApp:has(.loading-wrap) [data-testid="stSpinner"] {
-        display:none !important;
+    .stApp:has(.loading-wrap) [data-testid="stMain"] [data-testid="stElementContainer"]:has(.loading-wrap) {
+        display:block !important;
+        width:100% !important;
+    }
+    .stApp:has(.loading-wrap) [data-testid="stMain"] .block-container {
+        background:#FFFFFF !important;
+        min-height:100vh !important;
+        padding-top:0 !important;
     }
     .stApp:has(.loading-wrap) [data-testid="stHeader"],
-    .stApp:has(.loading-wrap) [data-testid="stToolbar"] {
+    .stApp:has(.loading-wrap) [data-testid="stToolbar"],
+    .stApp:has(.loading-wrap) [data-testid="stSpinner"] {
+        display:none !important;
         background:#FFFFFF !important;
     }
     </style>
@@ -157,13 +165,12 @@ if st.session_state.get("discovery_page") == "loading":
     </div>
     """, unsafe_allow_html=True)
     try:
-        with st.spinner(""):
-            result = discover(data_dir, st.session_state["discovery_request"], meal_count=st.session_state["trip_request"]["meal_count"])
-            st.session_state["discovery_result"] = result
-            try:
-                st.session_state["discovery_explanation"] = generate_recommendation_explanation(result)
-            except Exception:
-                st.session_state["discovery_explanation"] = None
+        result = discover(data_dir, st.session_state["discovery_request"], meal_count=st.session_state["trip_request"]["meal_count"])
+        st.session_state["discovery_result"] = result
+        try:
+            st.session_state["discovery_explanation"] = generate_recommendation_explanation(result)
+        except Exception:
+            st.session_state["discovery_explanation"] = None
         st.session_state["discovery_page"] = "results"
         st.rerun()
     except Exception as exc:
