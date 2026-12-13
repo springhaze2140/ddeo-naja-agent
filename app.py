@@ -297,7 +297,6 @@ if "active_catalogs" in st.session_state:
                         int(req["travelers"]),
                         secrets=st.secrets,
                         policy=policy,
-                        data_dir=str(data_dir),
                     )
                 st.session_state["round_trip_transport_result"] = result
                 stats = result.get("stats", {})
