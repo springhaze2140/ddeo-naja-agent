@@ -12,11 +12,8 @@ from backend.data_loader import (
 )
 from backend.travel_service import load_and_prepare_destination
 from backend.restaurants import filter_food_catalog
-from backend.attractions import filter_attractions
-from backend.accommodation import filter_accommodation_catalog
 from backend.cart import create_travel_cart, add_or_update_cart_item, remove_cart_item, calculate_cart_budget
 from backend.transport import search_round_trip_transport
-from backend.knapsack import build_food_knapsack_candidates, solve_01_knapsack
 from backend.rag import open_tour_collection, search_tour_places, rerank_tour_places
 from backend.route_planner import optimize_selected_attractions
 from backend.config import get_secret
@@ -1690,10 +1687,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             st.caption("음식점을 선택하면 메뉴와 가격을 확인할 수 있어요.")
 
     elif selected_explore_tab == "숙박":
-        stay_query = st.text_input("숙박시설 검색", key="stay_search")
-        stays = filter_accommodation_catalog(
-            catalogs.get("accommodations", []), keyword=stay_query or None,
-        )
+        stays = catalogs.get("accommodations", [])
         for stay in stays[:40]:
             stay_id = str(stay["id"])
             selected_stay = st.session_state.get("selected_stay_id") == stay_id
@@ -1717,11 +1711,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.rerun()
 
     elif selected_explore_tab == "관광지":
-        attraction_query = st.text_input("관광지 검색", key="attraction_search")
-        found = filter_attractions(
-            catalogs.get("attractions", []), attraction_query or None,
-            "전체", "전체", "전체", False, False,
-        )
+        found = catalogs.get("attractions", [])
         # Keep the attraction catalog in a fixed-height scroll area so the page stays compact.
         with st.container(height=620, border=False):
             for place in found[:40]:

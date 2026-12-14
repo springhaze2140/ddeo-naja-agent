@@ -1,4 +1,4 @@
-"""Accommodation room filtering and stay-cost calculation from Colab Cells 208-209."""
+"""Accommodation catalog and stay-cost calculation from Colab Cells 208-209."""
 from __future__ import annotations
 import math
 import re
@@ -71,18 +71,3 @@ def build_accommodation_catalog(destination_id: str, regional_room_records: dict
     results = [item for options in facility_index.values()
                for item in sorted(options, key=lambda x: x["price"])]
     return sorted(results, key=lambda x: x["price"])
-
-
-def filter_accommodation_catalog(catalog: list[dict], max_price: int | None = None,
-                                 min_capacity: int | None = None,
-                                 keyword: str | None = None) -> list[dict]:
-    results = []
-    for item in catalog:
-        if max_price is not None and item["price"] > max_price:
-            continue
-        if min_capacity is not None and item["base_count"] < min_capacity:
-            continue
-        if keyword and keyword.casefold() not in (item["name"] + item["room_name"]).casefold():
-            continue
-        results.append(item)
-    return results

@@ -4,7 +4,6 @@ This package contains framework-independent logic migrated from the Colab protot
 
 ## Migrated modules
 - `cart.py`: cart CRUD and budget totals.
-- `knapsack.py`: 0/1 Knapsack and food candidate builder.
 - `graph.py`: directed graph utilities, Dijkstra, fixed-start permutation route search, itinerary fare calculation.
 - `data_loader.py`: local JSON data loading and inventory.
 - `odsay.py`: server-side ODsay request wrapper.

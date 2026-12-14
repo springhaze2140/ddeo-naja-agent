@@ -10,7 +10,6 @@ Website supporting college students' spontaneous-travel-desire
 
 ## Backend Module
 - `backend/cart.py`: Travel cart and budget calucation
-- `backend/knapsack.py`: 0/1 Knapsack 및 음식 메뉴 후보 생성 이식
 - `backend/graph.py`: directed graph, Dijkstra, Optimize travel routes, calcuate transportation fee
 - `backend/odsay.py`: call ODsay API
 - `backend/rag.py`: ChromaDB search, OpenAI Embedding, reranking traveling sites recommendation by LLM

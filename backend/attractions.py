@@ -1,4 +1,4 @@
-"""Attraction catalog, ranking, mood tags, and filters ported from Colab Cells 210-213."""
+"""Attraction catalog, ranking and mood tags ported from Colab Cells 210-213."""
 from __future__ import annotations
 import re
 from typing import Any
@@ -128,31 +128,6 @@ def rank_attractions(catalog: list[dict]) -> list[dict]:
             item["priority_label"] = "일반 관광지"
         item["moods"] = get_attraction_moods(item)
         results.append(item)
-    return sorted(results, key=lambda x: (
-        -x.get("priority_score", 0), -int(bool(x.get("has_image"))),
-        -int(bool(x.get("has_overview"))), x.get("name", "")
-    ))
-
-
-def filter_attractions(catalog: list[dict], keyword: str | None = None,
-                       category: str | None = None, priority: str | None = None,
-                       mood: str | None = None, image_only: bool = False,
-                       overview_only: bool = False) -> list[dict]:
-    results = []
-    for place in catalog:
-        if keyword and keyword.casefold() not in place.get("name", "").casefold():
-            continue
-        if category and category != "전체" and place.get("category") != category:
-            continue
-        if priority and priority != "전체" and place.get("priority_label") != priority:
-            continue
-        if mood and mood != "전체" and mood not in place.get("moods", []):
-            continue
-        if image_only and not place.get("has_image"):
-            continue
-        if overview_only and not place.get("has_overview"):
-            continue
-        results.append(place)
     return sorted(results, key=lambda x: (
         -x.get("priority_score", 0), -int(bool(x.get("has_image"))),
         -int(bool(x.get("has_overview"))), x.get("name", "")

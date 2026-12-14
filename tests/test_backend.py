@@ -5,7 +5,6 @@ from backend.cart import (
     add_or_update_cart_item,
     calculate_cart_budget,
 )
-from backend.knapsack import solve_01_knapsack
 from backend.graph import optimize_visit_order, build_itinerary, dijkstra
 
 
@@ -26,18 +25,6 @@ class CartTests(unittest.TestCase):
         add_or_update_cart_item(cart, "변경한 가는 편", "transport", 12000, slot="outbound")
         self.assertEqual(len(cart["items"]), 1)
         self.assertEqual(cart["items"][0]["name"], "변경한 가는 편")
-
-
-class KnapsackTests(unittest.TestCase):
-    def test_budget_constraint(self):
-        items = [
-            {"id": "a", "weight": 6, "value": 10},
-            {"id": "b", "weight": 4, "value": 7},
-            {"id": "c", "weight": 5, "value": 8},
-        ]
-        result = solve_01_knapsack(items, 10)
-        self.assertLessEqual(result["total_cost"], 10)
-        self.assertEqual(result["total_utility"], 17)
 
 
 class GraphTests(unittest.TestCase):
@@ -72,14 +59,14 @@ class GraphTests(unittest.TestCase):
 
 
 
-from backend.attractions import rank_attractions, filter_attractions
+from backend.attractions import rank_attractions
 from backend.restaurants import build_food_catalog, filter_food_catalog
-from backend.accommodation import calculate_room_stay_cost, filter_accommodation_catalog
+from backend.accommodation import calculate_room_stay_cost
 from backend.transport import build_transport_options
 
 
 class CatalogTests(unittest.TestCase):
-    def test_attraction_priority_and_filter(self):
+    def test_attraction_priority(self):
         catalog = rank_attractions([
             {"id": "1", "name": "바다 해변", "category": "관광지",
              "priority_score": 3, "is_highlight": True,
@@ -91,7 +78,6 @@ class CatalogTests(unittest.TestCase):
              "has_overview": False},
         ])
         self.assertEqual(catalog[0]["priority_label"], "대표 추천")
-        self.assertEqual(len(filter_attractions(catalog, mood="바다")), 1)
 
     def test_food_catalog_and_price_filter(self):
         source = {"d1": {"food": [{
