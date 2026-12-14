@@ -21,8 +21,8 @@ Website supporting college students' spontaneous-travel-desire
 - Streamlit automatically extracts it to the instance temporary directory on startup; users have no need to upload the ZIP on each visit.
 
 ## 프로젝트 구조
-- `app.py`: Streamlit 진입점
-- `backend/`: 프레임워크와 분리된 데이터·알고리즘·API 로직
-- `components/`: 재사용 가능한 UI 컴포넌트
-- `data/`: 로컬/배포 환경에서 별도로 공급하는 데이터(기본적으로 Git 제외)
-- `tests/`: 백엔드 단위 테스트
+- `app.py`: Streamlit entrance point
+- `backend/`: data, algorithm, API logic
+- `components/`: reusable UI components
+- `data/`
+- `tests/`
