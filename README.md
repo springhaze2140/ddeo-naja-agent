@@ -20,7 +20,7 @@ Website supporting college students' spontaneous-travel-desire
 - Upload the approved `travel_agent_final_20261213_014604.zip` to `data/` in this private repository.
 - Streamlit automatically extracts it to the instance temporary directory on startup; users have no need to upload the ZIP on each visit.
 
-## 프로젝트 구조
+## Project Structure
 - `app.py`: Streamlit entrance point
 - `backend/`: data, algorithm, API logic
 - `components/`: reusable UI components
