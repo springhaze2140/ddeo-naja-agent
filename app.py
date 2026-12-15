@@ -1687,7 +1687,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
             st.caption("음식점을 선택하면 메뉴와 가격을 확인할 수 있어요.")
 
     elif selected_explore_tab == "숙박":
-        stays = catalogs.get("accommodations", [])
+        stays = list({str(item["id"]): item for item in reversed(catalogs.get("accommodations", []))}.values())[::-1]
         for stay in stays[:40]:
             stay_id = str(stay["id"])
             selected_stay = st.session_state.get("selected_stay_id") == stay_id
@@ -1711,7 +1711,7 @@ if st.session_state.get("discovery_page") in ("travel", "itinerary") and "trip_r
                     st.rerun()
 
     elif selected_explore_tab == "관광지":
-        found = catalogs.get("attractions", [])
+        found = list({str(item["id"]): item for item in reversed(catalogs.get("attractions", []))}.values())[::-1]
         # Keep the attraction catalog in a fixed-height scroll area so the page stays compact.
         with st.container(height=620, border=False):
             for place in found[:40]:
