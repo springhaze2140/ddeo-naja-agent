@@ -95,30 +95,59 @@ def _stay_cost(did,d,rooms,good,c,policy):
     return {"total_stay_cost":int(median([x["total_stay_cost"] for x in chosen])),"source":source,"available_options":tour,"good_price_options":good_options}
 
 def _transport_cost(origin,d,facilities,cache,c):
-    """Only exact-date cached TAGO schedules are used; missing routes remain unknown."""
-    out=[]; back=[]; wanted={"outbound":c["departure_date_tago"],"inbound":c["return_date_tago"]}
+    """Prefer requested dates; use nearest cached dates only as fare estimates."""
+    from bisect import bisect_left
+    from .tago_collection import normalize_schedule
+    wanted={"outbound":c["departure_date_tago"],"inbound":c["return_date_tago"]}
+    buckets={"outbound":{},"inbound":{}}
     for key,entry in cache.items():
         parts=key.split("|")
         if len(parts)!=4: continue
         service,dep,arr,day=parts
-        for direction in ("outbound","inbound"):
-            if day!=wanted[direction]: continue
+        try: ref_day=datetime.strptime(day,"%Y%m%d").date()
+        except ValueError: continue
+        for direction in buckets:
             a=facilities.get(origin if direction=="outbound" else d["city"],{}).get(service,[])
             b=facilities.get(d["city"] if direction=="outbound" else origin,{}).get(service,[])
             if dep not in {str(x.get("id")) for x in a} or arr not in {str(x.get("id")) for x in b}: continue
+            target=datetime.strptime(wanted[direction],"%Y%m%d").date()
             for row in entry.get("rows",[]):
-                try:
-                    ds,ars,fare=(row.get("depplandtime"),row.get("arrplandtime"),row.get("adultcharge")) if service=="train" else (row.get("depPlandTime"),row.get("arrPlandTime"),row.get("charge"))
-                    dt=datetime.strptime(str(ds),"%Y%m%d%H%M%S" if len(str(ds))==14 else "%Y%m%d%H%M")
-                    at=datetime.strptime(str(ars),"%Y%m%d%H%M%S" if len(str(ars))==14 else "%Y%m%d%H%M")
-                    fare=int(fare); lo,hi=("06:00","14:00") if direction=="outbound" else ("16:00","23:59")
-                    if fare<=0 or dt.date()!=at.date() or dt.strftime("%H:%M")<lo or at.strftime("%H:%M")>hi: continue
-                    (out if direction=="outbound" else back).append((fare,dt,at,row))
-                except (TypeError,ValueError): continue
-    pairs=[(o,b) for o in out for b in back if (b[1]-o[2]).total_seconds()>=4*3600]
-    if not pairs: return {"available":False,"total_transport_cost":None,"source":"요청 날짜 TAGO 캐시 운행정보 미확보","best_option":None}
-    o,b=min(pairs,key=lambda z:z[0][0]+z[1][0])
-    return {"available":True,"total_transport_cost":(o[0]+b[0])*c["travelers"],"price_per_person":o[0]+b[0],"source":"요청 날짜 TAGO 캐시 운임","best_option":{"outbound":o[3],"inbound":b[3]}}
+                option=normalize_schedule(row,service,day)
+                if not option: continue
+                dt=datetime.fromisoformat(option["departure_time"]); at=datetime.fromisoformat(option["arrival_time"])
+                if dt.date()!=ref_day or at.date()!=ref_day: continue
+                lo,hi=("06:00","14:00") if direction=="outbound" else ("16:00","23:59")
+                if dt.strftime("%H:%M")<lo or at.strftime("%H:%M")>hi: continue
+                shift=target-ref_day
+                buckets[direction].setdefault(day,[]).append((option["price"],dt+shift,at+shift,row))
+    def best_pair(out,back):
+        back=sorted(back,key=lambda x:x[1])
+        times=[x[1] for x in back]
+        suffix=[None]*len(back)
+        for i in range(len(back)-1,-1,-1):
+            suffix[i]=back[i] if i==len(back)-1 or back[i][0]<=suffix[i+1][0] else suffix[i+1]
+        best=None
+        for o in out:
+            i=bisect_left(times,o[2]+timedelta(hours=4))
+            if i<len(back):
+                pair=(o,suffix[i])
+                if best is None or sum(x[0] for x in pair)<sum(x[0] for x in best): best=pair
+        return best
+    def dates(direction):
+        target=datetime.strptime(wanted[direction],"%Y%m%d")
+        return sorted(buckets[direction],key=lambda day:abs((datetime.strptime(day,"%Y%m%d")-target).days))
+    best=None
+    for od in dates("outbound"):
+        for bd in dates("inbound"):
+            pair=best_pair(buckets["outbound"][od],buckets["inbound"][bd])
+            if pair:
+                best=(od,bd,pair); break
+        if best: break
+    if not best: return {"available":False,"total_transport_cost":None,"source":"TAGO 왕복 참고 운임 미확보","best_option":None}
+    od,bd,(o,b)=best
+    reference=od!=wanted["outbound"] or bd!=wanted["inbound"]
+    source=f"TAGO 참고 날짜 운임 추정 (가는 편 {od}, 오는 편 {bd}; 실제 예약 운임 아님)" if reference else "요청 날짜 TAGO 캐시 운임"
+    return {"available":True,"total_transport_cost":(o[0]+b[0])*c["travelers"],"price_per_person":o[0]+b[0],"source":source,"is_reference":reference,"best_option":None if reference else {"outbound":o[3],"inbound":b[3]}}
 
 def _total_cost(did,d,food,good,rooms,facilities,cache,c,policy):
     f=_food_cost(d,food,c,policy); s=_stay_cost(did,d,rooms,good,c,policy); t=_transport_cost(c["departure_city"],d,facilities,cache,c)
